@@ -1,0 +1,141 @@
+/* ===========================================================
+   读书笔记站 · 自定义样式
+   - 不用 Google Fonts，走系统字体栈（中文优先苹方/微软雅黑）
+   - 技术笔记表格宽，正文区放宽
+   - 首页 hero + 卡片网格
+   =========================================================== */
+
+:root {
+  --md-text-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC",
+    sans-serif;
+  --md-code-font: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas,
+    "Sarasa Mono SC", "Noto Sans Mono CJK SC", monospace;
+}
+
+/* 正文区放宽：默认 61rem，技术笔记表格/代码经常超宽 */
+.md-grid {
+  max-width: 76rem;
+}
+
+/* 中文正文行高与段距 */
+.md-typeset {
+  font-size: 0.76rem;
+  line-height: 1.78;
+}
+
+.md-typeset p {
+  margin: 0.85em 0;
+}
+
+/* 标题：中文字重别太重，保持清晰 */
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3 {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.md-typeset h1 {
+  font-size: 1.9rem;
+  margin-bottom: 0.9rem;
+}
+
+.md-typeset h2 {
+  margin-top: 2.2em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+
+/* 表格：紧凑一点，长表格允许横向滚动 */
+.md-typeset table:not([class]) {
+  font-size: 0.7rem;
+  display: block;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.md-typeset table:not([class]) th {
+  background-color: var(--md-default-fg-color--lightest);
+  font-weight: 600;
+}
+
+/* 代码块 */
+.md-typeset pre > code {
+  font-size: 0.68rem;
+  line-height: 1.6;
+}
+
+.md-typeset code {
+  font-size: 0.82em;
+}
+
+/* 引用块：笔记里大量用 > ⚠️ / > 📌 做提示 */
+.md-typeset blockquote {
+  border-left-width: 3px;
+  color: var(--md-default-fg-color--light);
+}
+
+/* ----------------------------------------------------------- 首页 hero */
+.hero {
+  margin: 1.2rem 0 2.4rem;
+  padding: 2.2rem 2rem;
+  border-radius: 0.6rem;
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--md-primary-fg-color) 12%, transparent),
+    color-mix(in srgb, var(--md-primary-fg-color) 3%, transparent));
+  border: 1px solid var(--md-default-fg-color--lightest);
+}
+
+.hero h1 {
+  margin: 0 0 0.6rem;
+  font-size: 2.1rem !important;
+  font-weight: 700;
+  /* Material 默认把 h1 调成灰色，首页大标题要保持正黑 */
+  color: var(--md-default-fg-color) !important;
+}
+
+.hero p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--md-default-fg-color--light);
+  line-height: 1.9;
+}
+
+.hero code {
+  background: color-mix(in srgb, var(--md-primary-fg-color) 15%, transparent);
+}
+
+/* ----------------------------------------------------------- 卡片网格 */
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid.cards > ol > li {
+  border-radius: 0.5rem;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--md-accent-fg-color);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+}
+
+.md-typeset .grid.cards hr {
+  margin: 0.8em 0;
+}
+
+/* 首页里的分类小标题 */
+.md-typeset h3 + .grid.cards {
+  margin-top: 0.6em;
+}
+
+/* 表格里过长的代码不再撑爆 */
+.md-typeset table code {
+  white-space: nowrap;
+}
+
+/* 允许 MathJax 公式横向溢出滚动，而不是撑破版面 */
+.md-typeset mjx-container[jax="CHTML"][display="true"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.3rem 0;
+}

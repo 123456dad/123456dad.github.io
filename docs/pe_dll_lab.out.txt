@@ -1,0 +1,443 @@
+
+==================================================================
+## 1. 一个开关的差别：/c 出 EXE、/LD 出 DLL
+==================================================================
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /c /O2 Math.c
+Math.c
+--- /c 只产目标文件：
+     868 Math.obj
+--- /LD 一次产出四件套：
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /LD /O2 Math.c
+Math.c
+  正在创建库 Math.lib 和对象 Math.exp
+     102912 Math.dll
+     766 Math.exp
+     1918 Math.lib
+     868 Math.obj
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD Mini.c
+Mini.c
+--- 同样是 PE 映像，EXE 与 DLL 在文件头里只差 Characteristics 的 0x2000 位（IMAGE_FILE_DLL）：
+    Mini.exe  22
+    Math.dll  2022
+    0x0022 = EXECUTABLE_IMAGE | LARGE_ADDRESS_AWARE
+    0x2022 = 0x2000 IMAGE_FILE_DLL | 0x0020 LARGE_ADDRESS_AWARE | 0x0002 EXECUTABLE_IMAGE
+
+==================================================================
+## 2. 导出表：dumpbin /exports 的 ordinal / hint / RVA 三列
+==================================================================
+  Section contains the following exports for Math.dll
+
+    00000000 characteristics
+    FFFFFFFF time date stamp
+        0.00 version
+           1 ordinal base
+           3 number of functions
+           3 number of names
+
+    ordinal hint RVA      name
+
+          1    0 00001000 Add
+          2    1 00001010 Mul
+          3    2 00001020 Sub
+
+  Summary
+--- 导出目录 RVA 记在 DataDirectory[0]：
+               16F70 [      5C] RVA [size] of Export Directory
+--- 它落在哪个节里（现代链接器并进 .rdata，不再有独立的 .edata 节）：
+       .text name
+      .rdata name
+       .data name
+      .pdata name
+      .reloc name
+    .edata 节个数: 0
+    导出目录的 RVA（0x16F70）就落在 .rdata 的地址区间内
+
+==================================================================
+## 3. __declspec(dllexport) 的落地形式：目标文件里的 .drectve 段
+==================================================================
+   Linker Directives
+   -----------------
+   /DEFAULTLIB:LIBCMT
+   /DEFAULTLIB:OLDNAMES
+   /EXPORT:Add
+   /EXPORT:Sub
+   /EXPORT:Mul
+
+  Summary
+--- 该段的原始字节（链接器就是照着这串 ASCII 干活的）：
+RAW DATA #1
+  00000000: 20 20 20 2F 44 45 46 41 55 4C 54 4C 49 42 3A 22     /DEFAULTLIB:"
+  00000010: 4C 49 42 43 4D 54 22 20 2F 44 45 46 41 55 4C 54  LIBCMT" /DEFAULT
+  00000020: 4C 49 42 3A 22 4F 4C 44 4E 41 4D 45 53 22 20 2F  LIB:"OLDNAMES" /
+
+==================================================================
+## 4. 用 .def 控制导出：改名、指定序号、NONAME、别名
+==================================================================
+--- 先造一个不带 dllexport 的源，这样 .def 是唯一的导出声明：
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /c MathNoDec.c
+MathNoDec.c
+--- 注意：cl 不认 /DEF:（那是 vc6 时代的 cl 选项，现在会被静默忽略），必须交给 link
+    另外 .def 里的 LIBRARY Math 与输出文件名不同名时，link 会报 LNK4070 —— 它不影响结果：
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/link.exe /nologo /DLL /DEF:Math.def /OUT:Math_def.dll MathNoDec.obj
+  正在创建库 Math_def.lib 和对象 Math_def.exp
+Math_def.exp : warning LNK4070: .EXP 中的 /OUT:Math.dll 指令与输出文件名“Math_def.dll”不同；忽略指令
+    ordinal hint RVA      name
+
+          5    0 00001000 Add
+          3    1 00001020 Mul
+          2    2 00001030 Sub
+          6    3 00001020 Times
+          4      00001010 [NONAME]
+
+  Summary
+    序号 2/3 是 .def 指定的；Div 只有序号 4 没有名字（NONAME）；
+    Times=Mul 让两个名字共享同一个 RVA；Add 自动拿了 5，说明没指定的序号是往后顺延分配的
+
+--- 32 位时代的写法搬到 x64 上会怎样（.def 里写 Add=_Add@16）：
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/link.exe /nologo /DLL /DEF:Math32.def /OUT:M32.dll MathNoDec.obj
+  正在创建库 M32.lib 和对象 M32.exp
+M32.exp : warning LNK4070: .EXP 中的 /OUT:Math.dll 指令与输出文件名“M32.dll”不同；忽略指令
+M32.exp : error LNK2001: 无法解析的外部符号 _Add@16
+M32.dll : fatal error LNK1120: 1 个无法解析的外部命令
+
+==================================================================
+## 5. 导入库解剖：现代 Math.lib 里没有一行桩代码
+==================================================================
+--- 成员清单：6 个成员，名字全都叫 Math.dll（/list 只打成员名）
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/lib.exe /nologo /list Math.lib
+Math.dll
+Math.dll
+Math.dll
+Math.dll
+Math.dll
+Math.dll
+--- 前两个是链接器索引，后面每个导出符号一个 33 字节的短导入记录：
+    Archive member name at 8: /               
+    Archive member name at DE: /               
+    Archive member name at 1BE: Math.dll/       
+    Archive member name at 3DC: Math.dll/       
+    Archive member name at 510: Math.dll/       
+    Archive member name at 664: Math.dll/       
+      SizeOfData   : 0000000D
+      DLL name     : Math.dll
+      Symbol name  : Add
+      Type         : code
+      Hint         : 0
+    Archive member name at 6C2: Math.dll/       
+      SizeOfData   : 0000000D
+      DLL name     : Math.dll
+      Symbol name  : Mul
+      Type         : code
+      Hint         : 1
+    Archive member name at 720: Math.dll/       
+      SizeOfData   : 0000000D
+      DLL name     : Math.dll
+      Symbol name  : Sub
+      Type         : code
+      Hint         : 2
+--- 短导入记录（0x21 字节）的字段含义就在这里；链接器靠它现场合成跳转桩
+
+--- __imp_ 符号确实存在（谁要取函数地址，就取它）：
+          2 __imp_Add
+          2 __imp_Mul
+          2 __imp_Sub
+
+--- 导出表里记录的 hint（提示值），链接器写进导入表，装载器先试 hint 再二分：
+        ordinal hint RVA      name
+    
+              1    0 00001000 Add
+              2    1 00001010 Mul
+              3    2 00001020 Sub
+    
+      Summary
+
+==================================================================
+## 6. 调用导入函数的两种代码形态：__declspec(dllimport) 的差别
+==================================================================
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD /c TestWith.c
+TestWith.c
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD /c TestWithout.c
+TestWithout.c
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/link.exe /nologo /OUT:TestWith.exe TestWith.obj Math.lib
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/link.exe /nologo /OUT:TestWithout.exe TestWithout.obj Math.lib
+--- Math.dll 的 IAT 起始地址 = 0x140002070
+--- 有 dllimport：一条间接 call，直接打在 IAT 槽上
+      0000000140001024: call        qword ptr [0000000140002070h]
+--- 没有 dllimport：先 call 到链接器合成的桩，桩再 jmp 同一个 IAT 槽
+    桩地址 = 00000001400010A5，桩体只有一条 jmp：
+      00000001400010A5: jmp         qword ptr [0000000140002070h]
+      00000001400010AB: int         3
+    而调用点是普通的 call（不再经过 IAT）：
+      0000000140001024: call        00000001400010A5
+--- 两条路都跑得通，结果一致：
+$ ./TestWith.exe
+Result = 1.000000
+$ ./TestWithout.exe
+Result = 1.000000
+
+==================================================================
+## 7. 导入表：dumpbin /imports 的完整读法（IAT + INT 两份副本）
+==================================================================
+        Math.dll
+                 140002070 Import Address Table
+                 1400028C0 Import Name Table
+                         0 time date stamp
+                         0 Index of first forwarder reference
+    
+                               2 Sub
+    
+--- 上面一块里：Import Address Table / Import Name Table 是同一张数组的两份
+    装载器把解析结果写进 IAT；INT 原样保留，供再次绑定/调试对照用
+--- 依赖的全部 DLL：
+        Math.dll
+        KERNEL32.dll
+        VCRUNTIME140.dll
+        api-ms-win-crt-stdio-l1-1-0.dll
+        api-ms-win-crt-runtime-l1-1-0.dll
+        api-ms-win-crt-math-l1-1-0.dll
+        api-ms-win-crt-locale-l1-1-0.dll
+        api-ms-win-crt-heap-l1-1-0.dll
+--- api-ms-win-crt-* 在磁盘上根本不存在（Win10 起由 apisetschema 解析）：
+    System32 下 api-ms-win-crt-* 文件数: 0
+     204152 /c/Windows/System32/apisetschema.dll
+     1399656 /c/Windows/System32/ucrtbase.dll
+--- /dependents 是同一份信息的简化版：
+        Math.dll
+        KERNEL32.dll
+        VCRUNTIME140.dll
+        api-ms-win-crt-stdio-l1-1-0.dll
+        api-ms-win-crt-runtime-l1-1-0.dll
+        api-ms-win-crt-math-l1-1-0.dll
+        api-ms-win-crt-locale-l1-1-0.dll
+        api-ms-win-crt-heap-l1-1-0.dll
+
+==================================================================
+## 8. 导出转发（Export Forwarding）
+==================================================================
+--- 自建一个纯转发 DLL：自己没有代码，只有一张 .rdata
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/link.exe /nologo /DLL /NOENTRY /MACHINE:X64 /DEF:Fwd.def /OUT:Fwd.dll
+LINK : warning LNK4001: 未指定对象文件；已使用库
+  正在创建库 Fwd.lib 和对象 Fwd.exp
+    ordinal hint RVA      name
+
+          1    0          Add (forwarded to Math.Add)
+
+--- 转发项的 RVA 列是空的，真正的信息是那串 ASCII "Math.Add"：
+      .rdata name
+--- 调用验证：
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD TestFwd.c /link Fwd.lib
+TestFwd.c
+$ ./TestFwd.exe
+via forwarder: 42.000000
+------------------------------------------------------------------
+--- 现实中的转发器：KERNEL32.dll 里仍有 211 个转发项，书里那个例子今天还成立
+    转发项总数: 211
+              1    0          AcquireSRWLockExclusive (forwarded to NTDLL.RtlAcquireSRWLockExclusive)
+             10    9          AddDllDirectory (forwarded to api-ms-win-core-libraryloader-l1-1-0.AddDllDirectory)
+            899  382          HeapAlloc (forwarded to NTDLL.RtlAllocateHeap)
+           1529  5F8          TryAcquireSRWLockExclusive (forwarded to NTDLL.RtlTryAcquireSRWLockExclusive)
+
+==================================================================
+## 9. 文件头里的基地址与 DllCharacteristics
+==================================================================
+--- TestWith.exe
+           140000000 image base (0000000140000000 to 0000000140005FFF)
+                8160 DLL characteristics
+                         High Entropy Virtual Addresses
+                         Dynamic base
+                         NX compatible
+                         Terminal Server Aware
+--- Math.dll
+           180000000 image base (0000000180000000 to 000000018001CFFF)
+                 160 DLL characteristics
+                         High Entropy Virtual Addresses
+                         Dynamic base
+                         NX compatible
+--- 手工拆位（dumpbin 不会把每一位都写出来）：
+    EXE 0x8160 = 0x8000 TERMINAL_SERVER_AWARE | 0x0100 NX_COMPAT | 0x0040 DYNAMIC_BASE | 0x0020 HIGH_ENTROPY_VA
+    DLL 0x0160 =                            0x0100 NX_COMPAT | 0x0040 DYNAMIC_BASE | 0x0020 HIGH_ENTROPY_VA
+--- 也就是说：默认就带 ASLR（DYNAMIC_BASE），ImageBase 只是"想要的地址"
+
+==================================================================
+## 10. 重定位表：一堆 DIR64 项，按 4 KB 页面分块
+==================================================================
+BASE RELOCATIONS #5
+    2000 RVA,       2C SizeOfBlock
+     1A0  DIR64      0000000140001634
+     1A8  DIR64      0000000140001634
+     1B0  DIR64      0000000140001C80
+     1B8  DIR64      0000000140001CA0
+     1C0  DIR64      0000000140001CA0
+--- 块头算法核对：SizeOfBlock = 8 + 2 × 项数
+    BASE RELOCATIONS #5
+        2000 RVA,       2C SizeOfBlock
+    （0x2C = 8 + 18×2，正好 18 条 DIR64）
+    DIR64 项数: 18
+--- x64 只有一种重定位类型（DIR64，基址 + 差值），不像 x86 有 HIGHLOW
+
+==================================================================
+## 11. 运行时基址：ASLR 之后，ImageBase 只是建议
+==================================================================
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD Base.c Math.lib
+Base.c
+--- 默认（DYNAMIC_BASE 置位）：
+$ ./Base.exe
+exe base = 00007FF77D920000   (ImageBase 0x140000000)
+dll base = 00007FFCC6740000   (ImageBase 0x180000000)
+Sub slot = 00007FFCC6741020  -> 3.000000
+--- 同一台机器同一次开机内再跑，基址不变（映像的随机偏移是"每次开机摇一次"）：
+$ ./Base.exe
+exe base = 00007FF77D920000   (ImageBase 0x140000000)
+dll base = 00007FFCC6740000   (ImageBase 0x180000000)
+Sub slot = 00007FFCC6741020  -> 3.000000
+--- 关掉 ASLR：/DYNAMICBASE:NO，exe 精确落在 ImageBase 上
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD Base.c Math.lib /link /DYNAMICBASE:NO /OUT:BaseFixed.exe
+Base.c
+$ ./BaseFixed.exe
+exe base = 0000000140000000   (ImageBase 0x140000000)
+dll base = 00007FFCC6740000   (ImageBase 0x180000000)
+Sub slot = 00007FFCC6741020  -> 3.000000
+--- 结论：书里"EXE 基址 0x400000""DLL 基址 0x10000000"是 32 位时代的默认值，
+    x64 是 0x140000000 / 0x180000000，而且默认还会被 ASLR 挪走
+
+==================================================================
+## 12. 没有 .reloc 的 DLL 会怎样：/FIXED 撞车实验
+==================================================================
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /LD /O2 A.c /link /FIXED /BASE:0x180000000 /OUT:A.dll
+A.c
+  正在创建库 A.lib 和对象 A.exp
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /LD /O2 B.c /link /FIXED /BASE:0x180000000 /OUT:B.dll
+B.c
+  正在创建库 B.lib 和对象 B.exp
+--- .reloc 节是否存在（0 = 没有，1 = 有）：
+    A.dll      0
+    B.dll      0
+    Math.dll   1
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD Load2.c
+Load2.c
+$ ./Load2.exe
+A = 0000000180000000  err=0
+B = 0000000000000000  err=487
+    487 = ERROR_INVALID_ADDRESS：B 想要 0x180000000，被 A 占了，又没有重定位表可改
+           180000000 image base (0000000180000000 to 000000018001BFFF)
+
+==================================================================
+## 13. editbin /REBASE：事后改基址（书里改默认基址的现代玩法）
+==================================================================
+--- 改之前：
+           180000000 image base (0000000180000000 to 000000018001CFFF)
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/editbin.exe /nologo /REBASE:BASE=0x20000000 Rb.dll
+--- 改之后（.reloc 里的值同步重算，所以还能再被 ASLR 挪）：
+            20000000 image base (0000000020000000 to 000000002001CFFF)
+
+==================================================================
+## 14. 延迟载入（Delay Load）
+==================================================================
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD Dl.c Math.lib delayimp.lib /link /DELAYLOAD:Math.dll /OUT:Dl.exe
+Dl.c
+$ ./Dl.exe
+before first call : Math.dll loaded? no
+after  first call : Math.dll loaded? yes   r=5.000000
+--- 代价一：Math.dll 从"导入表"挪到了"延迟导入表"（DataDirectory[13]）
+                39C8 [      40] RVA [size] of Delay Import Directory
+    112:  Section contains the following delay load imports:
+--- 代价二：KERNEL32 的导入里多出这三个（延迟载入桩要用它们）：
+                             1D3 FreeLibrary
+                             2DC GetProcAddress
+                             3F4 LoadLibraryExA
+--- 延迟导入表本身：
+      Section contains the following delay load imports:
+    
+        Math.dll
+                  00000001 Characteristics
+          00000001400050D0 Address of HMODULE
+          00000001400050B8 Import Address Table
+          0000000140003A08 Import Name Table
+          0000000140003A20 Bound Import Name Table
+          0000000000000000 Unload Import Name Table
+                         0 time date stamp
+    
+                                        000000014000117E     2 Sub
+
+==================================================================
+## 15. 显式运行时链接：LoadLibrary / GetProcAddress / FreeLibrary
+==================================================================
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD Explicit.c
+Explicit.c
+$ ./Explicit.exe
+Add@00007FFCC6741000(20,22) = 42.000000
+NoSuchFunction = 0000000000000000  err=127
+after FreeLibrary, GetModuleHandleA = 0000000000000000
+
+==================================================================
+## 16. 名字修饰：x64 为什么"没有 _Add@16"
+==================================================================
+--- x64：三种调用约定导出名完全一样，__stdcall/__cdecl 被忽略
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /LD /O2 Dec.c /Fe:Dec64.dll
+Dec.c
+  正在创建库 Dec64.lib 和对象 Dec64.exp
+        ordinal hint RVA      name
+    
+              1    0 00001000 Add
+              2    1 00001000 AddC
+              3    2 00001000 AddS
+    
+--- x86：__stdcall 变成 _AddS@16，参数总字节数钉在名字里
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx86/x86/cl.exe /nologo /LD /O2 Dec.c /Fe:Dec32.dll
+Dec.c
+  正在创建库 Dec32.lib 和对象 Dec32.exp
+        ordinal hint RVA      name
+    
+              1    0 00001000 Add
+              2    1 00001000 AddC
+              3    2 00001010 _AddS@16
+    
+------------------------------------------------------------------
+--- C++ 类导出：重载、构造函数全都进名字里
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /LD /O2 /EHsc Cpp.cpp /Fe:Cpp64.dll
+Cpp.cpp
+  正在创建库 Cpp64.lib 和对象 Cpp64.exp
+        ordinal hint RVA      name
+    
+              1    0 00001000 ??4Calc@@QEAAAEAV0@$$QEAV0@@Z
+              2    1 00001000 ??4Calc@@QEAAAEAV0@AEBV0@@Z
+              3    2 00001010 ?Add@Calc@@QEAANNN@Z
+              4    3 00001020 ?Add@Calc@@QEAANNNN@Z
+    
+
+==================================================================
+## 17. DLL 搜索顺序与三件套安全开关（SetDefaultDllDirectories / AddDllDirectory）
+==================================================================
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe /nologo /O2 /MD Search.c /Fe:bin/Search.exe
+Search.c
+--- exe 在 bin/，DLL 在 work/，从 work/ 启动：
+$ ../bin/Search.exe
+cwd = C:\Users\Pengruoyu\ch9lab\work
+1) default: cwd is searched                OK (err=0)
+2) after SetDefaultDllDirectories          FAIL (err=126)
+3) after AddDllDirectory(cwd)              OK (err=0)
+    126 = ERROR_MOD_NOT_FOUND：2) 之后当前目录不再被搜索，这就是现代 Windows 堵 DLL 劫持的办法
+
+==================================================================
+## 18. 绑定导入（editbin /BIND）：还在，但基本失效了
+==================================================================
+$ D:/visual studio/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/editbin.exe /nologo /BIND Bound.exe
+--- 绑定信息写进文件头（每个依赖一个时间戳 + 校验和）：
+      Header contains the following bound import information:
+        Bound to Math.dll [6AF0A606] Mon Nov  9 00:40:38 2026
+        Bound to KERNEL32.dll [ 6FD28CE] Wed Sep 19 10:39:10 1973
+          Contained forwarders bound to NTDLL.DLL [5FD39A05] Sat Dec 12 00:10:45 2020
+        Bound to VCRUNTIME140.dll [8500E23C] Mon Sep 17 01:00:44 2040
+        Bound to api-ms-win-crt-stdio-l1-1-0.dll [F676C81F] Wed Jan 12 21:26:55 2101
+          Contained forwarders bound to ucrtbase.DLL [3F426C5B] Wed Aug 20 02:28:43 2003
+        Bound to api-ms-win-crt-runtime-l1-1-0.dll [627F8839] Sat May 14 18:45:13 2022
+          Contained forwarders bound to ucrtbase.DLL [3F426C5B] Wed Aug 20 02:28:43 2003
+--- 照样能跑：
+$ ./Bound.exe
+Result = 1.000000
+    但 DYNAMIC_BASE 默认开着，模块每次开机被挪到别处，绑定的地址与运行地址对不上，
+    装载器只能丢弃绑定重新解析 —— 这就是"绑定"在现代 Windows 上收益极低的原因
+
+==================================================================
+## 全部实验结束
+==================================================================

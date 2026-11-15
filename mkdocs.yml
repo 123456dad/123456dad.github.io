@@ -1,0 +1,205 @@
+# ---------------------------------------------------------------------------
+# 站点配置。nav 由 tools/gen_site.py 自动生成（见 NAV BEGIN/END 之间），
+# 其余部分可手工修改。
+# ---------------------------------------------------------------------------
+site_name: 书 · 读书笔记
+site_url: https://123456dad.github.io/
+site_description: 技术书与专栏的分章笔记 —— 链接装载、C++、Python、组成原理、大模型并行、RDMA
+site_author: 123456dad
+
+repo_url: https://github.com/123456dad/123456dad.github.io
+repo_name: 123456dad.github.io
+copyright: Copyright &copy; 123456dad
+
+theme:
+  name: material
+  language: zh
+  favicon: assets/favicon.svg
+  # 不用 Google Fonts（国内访问慢），字体走 theme/extra.css 里的系统字体栈
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: 切换到深色
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: 切换到浅色
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+  icon:
+    logo: material/bookshelf
+    repo: fontawesome/brands/github
+
+plugins:
+  - search:
+      lang:
+        - zh
+        - en
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: "#"
+      toc_depth: 3
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  # 笔记里有 $...$ / $$...$$ 数学公式（主要出现在《编程原本》）
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_css:
+  - assets/extra.css
+
+extra_javascript:
+  # 按需注入 MathJax（只有含公式的页面才拉 CDN），见 theme/mathjax.js
+  - assets/mathjax.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/123456dad
+      name: 123456dad on GitHub
+
+# 笔记里少量指向 PDF / 图片的手写链接不在站点内，降级为提示而不是报错
+validation:
+  links:
+    absolute_links: info
+    unrecognized_links: info
+    anchors: info
+
+# === NAV BEGIN（由 tools/gen_site.py 生成，勿手改）===
+nav:
+  - 首页: index.md
+  - 计算机系统:
+      - 程序员的自我修养:
+          - 总览: "prog-self-cultivation/index.md"
+          - 01 温故而知新: "prog-self-cultivation/01. 温故而知新.md"
+          - 02 编译和链接: "prog-self-cultivation/02. 编译和链接.md"
+          - 03 目标文件里有什么: "prog-self-cultivation/03. 目标文件里有什么.md"
+          - 04 静态链接: "prog-self-cultivation/04. 静态链接.md"
+          - 05 Windows PE-COFF: "prog-self-cultivation/05. Windows PE-COFF.md"
+          - 06 可执行文件的装载与进程: "prog-self-cultivation/06. 可执行文件的装载与进程.md"
+          - 07 动态链接: "prog-self-cultivation/07. 动态链接.md"
+          - 08 Linux 共享库的组织: "prog-self-cultivation/08. Linux 共享库的组织.md"
+          - 09 Windows 下的动态链接: "prog-self-cultivation/09. Windows 下的动态链接.md"
+          - 10 内存: "prog-self-cultivation/10. 内存.md"
+          - 11 运行库: "prog-self-cultivation/11. 运行库.md"
+      - 计算机组成与设计:
+          - 总览: "cod-riscv/index.md"
+          - 01 计算机抽象及相关技术: "cod-riscv/01. 计算机抽象及相关技术.md"
+  - 编程语言:
+      - C++20 高级编程:
+          - 总览: "cpp20/index.md"
+          - 01 C++和标准库速成: "cpp20/01. C++和标准库速成.md"
+          - 02 使用string和string_view: "cpp20/02. 使用string和string_view.md"
+          - 03 编码风格: "cpp20/03. 编码风格.md"
+          - 04 设计专业的C++程序: "cpp20/04. 设计专业的C++程序.md"
+          - 05 面向对象设计: "cpp20/05. 面向对象设计.md"
+          - 06 设计可重用代码: "cpp20/06. 设计可重用代码.md"
+          - 07 内存管理: "cpp20/07. 内存管理.md"
+          - 08 熟悉类和对象: "cpp20/08. 熟悉类和对象.md"
+          - 09 精通类和对象: "cpp20/09. 精通类和对象.md"
+          - 10 揭秘继承技术: "cpp20/10. 揭秘继承技术.md"
+          - 11 零碎的工作: "cpp20/11. 零碎的工作.md"
+      - 流畅的 Python:
+          - 总览: "fluent-python/index.md"
+          - 01 Python数据模型: "fluent-python/01. Python数据模型.md"
+          - 02 丰富的序列: "fluent-python/02. 丰富的序列.md"
+      - 编程原本:
+          - 总览: "eop/index.md"
+          - 01 基础: "eop/01. 基础.md"
+          - 02 变换与轨道: "eop/02. 变换与轨道.md"
+      - cppreference 速查:
+          - 总览: "cppreference/index.md"
+          - 标识符: "cppreference/标识符.md"
+  - AI 与大模型:
+      - 大模型并行训练:
+          - 总览: "llm-parallel/index.md"
+          - 01 这些缩写根本不在同一个层级: "llm-parallel/01. 这些缩写根本不在同一个层级.md"
+          - 02 DP 家族：DP、DDP、ZeRO 与 FSDP: "llm-parallel/02. DP 家族：DP、DDP、ZeRO 与 FSDP.md"
+          - 03 TP 张量并行: "llm-parallel/03. TP 张量并行.md"
+          - 04 PP 流水线并行: "llm-parallel/04. PP 流水线并行.md"
+          - 05 SP 序列并行的三种含义: "llm-parallel/05. SP 序列并行的三种含义.md"
+          - 06 CP 上下文并行: "llm-parallel/06. CP 上下文并行.md"
+          - 07 EP 专家并行: "llm-parallel/07. EP 专家并行.md"
+          - 08 PCP 与 DCP：推理侧的上下文并行: "llm-parallel/08. PCP 与 DCP：推理侧的上下文并行.md"
+          - 09 组合、选型与踩坑清单: "llm-parallel/09. 组合、选型与踩坑清单.md"
+  - 高性能网络:
+      - RDMA 杂谈:
+          - 总览: "rdma/index.md"
+          - 0 《RDMA杂谈》专栏索引: "rdma/0. 《RDMA杂谈》专栏索引.md"
+          - 1 RDMA概述: "rdma/1. RDMA概述.md"
+          - 2 比较基于传统以太网与RDMA技术的通信: "rdma/2. 比较基于传统以太网与RDMA技术的通信.md"
+          - 3 RDMA基本元素: "rdma/3. RDMA基本元素.md"
+          - 4 RDMA操作类型: "rdma/4. RDMA操作类型.md"
+          - 5 RDMA基本服务类型: "rdma/5. RDMA基本服务类型.md"
+          - 6 RDMA之Memory Region: "rdma/6. RDMA之Memory Region.md"
+          - 7 RDMA之Protection Domain: "rdma/7. RDMA之Protection Domain.md"
+          - 8 RDMA之Address Handle: "rdma/8. RDMA之Address Handle.md"
+          - 9 RDMA之Queue Pair: "rdma/9. RDMA之Queue Pair.md"
+          - 10 RDMA之Completion Queue: "rdma/10. RDMA之Completion Queue.md"
+          - 11 RDMA之Shared Receive Queue: "rdma/11. RDMA之Shared Receive Queue.md"
+          - 12 RDMA之Verbs: "rdma/12. RDMA之Verbs.md"
+          - 13 RDMA之用户态与内核态交互: "rdma/13. RDMA之用户态与内核态交互.md"
+          - 14 RDMA之Memory Window: "rdma/14. RDMA之Memory Window.md"
+          - 15 RDMA之RoCE & Soft-RoCE: "rdma/15. RDMA之RoCE & Soft-RoCE.md"
+          - 16 RDMA之DDP(Direct Data Placement): "rdma/16. RDMA之DDP(Direct Data Placement).md"
+          - 17 RDMA之RDMAP(Remote Direct Memory Access Protocol): "rdma/17. RDMA之RDMAP(Remote Direct Memory Access Protocol).md"
+          - 18 RDMA之MPA(Marker PDU Aligned framing): "rdma/18. RDMA之MPA(Marker PDU Aligned framing).md"
+          - 19 RDMA之iWARP & Soft-iWARP: "rdma/19. RDMA之iWARP & Soft-iWARP.md"
+          - 20 RDMA之Pyverbs(Python Verbs): "rdma/20. RDMA之Pyverbs(Python Verbs).md"
+          - 21 RDMA之内存地址基础知识: "rdma/21. RDMA之内存地址基础知识.md"
+          - 22 RDMA之基于Socket API的QP间建链: "rdma/22. RDMA之基于Socket API的QP间建链.md"
+          - 23 RDMA之基于CM API的QP间建链: "rdma/23. RDMA之基于CM API的QP间建链.md"
+          - 24 RDMA之Queue Buffer: "rdma/24. RDMA之Queue Buffer.md"
+          - 25 RDMA之用户态MR Buffer: "rdma/25. RDMA之用户态MR Buffer.md"
+          - RDMA杂谈（全文笔记）: "rdma/RDMA杂谈（全文笔记）.md"
+      - RDMA 复习版:
+          - 总览: "rdma-review/index.md"
+          - 01 RDMA基础概念: "rdma-review/01. RDMA基础概念.md"
+          - 02 内存与地址管理（MR与MW）: "rdma-review/02. 内存与地址管理（MR与MW）.md"
+          - 03 核心资源对象（PD-AH-QP-CQ-SRQ）: "rdma-review/03. 核心资源对象（PD-AH-QP-CQ-SRQ）.md"
+          - 04 Verbs接口与软硬交互: "rdma-review/04. Verbs接口与软硬交互.md"
+          - 05 QP建链（Socket与CM）: "rdma-review/05. QP建链（Socket与CM）.md"
+          - 06 RoCE与iWARP协议栈: "rdma-review/06. RoCE与iWARP协议栈.md"
+  - 关于: about.md
+# === NAV END ===

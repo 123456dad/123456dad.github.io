@@ -1,0 +1,458 @@
+
+================================================================
+## 0. 环境
+================================================================
+Linux 6.6.87.2-microsoft-standard-WSL2
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39
+PAGE_SIZE = 4096   LONG_BIT = 64
+
+================================================================
+## 1. 一个进程的真实地址空间（/proc/self/maps）
+================================================================
+$ gcc -O0 -o showmaps showmaps.c
+  (exit=0)
+&g_inited (.data)      0x5add0f1d9010
+&g_zero  (.bss)        0x5add0f1d9024
+g_ro     (.rodata)     0x5add0f1d7004
+main()   (.text)       0x5add0f1d6259
+&s_local (static)      0x5add0f1d9014
+malloc(64)             0x5add1f2862a0
+malloc(200K)           0x7b61a1356010
+&argc (stack)          0x7ffe8379144c
+&h1 (stack local)      0x7ffe83791458
+cur brk                0x5add1f2a7000
+libc puts              0x7b61a1087cc0
+
+--- /proc/self/maps 全文（本章所有地址的原始来源）---
+    5add0f1d5000-5add0f1d6000 r--p 00000000 08:30 17627                      /root/memlab/showmaps
+    5add0f1d6000-5add0f1d7000 r-xp 00001000 08:30 17627                      /root/memlab/showmaps
+    5add0f1d7000-5add0f1d8000 r--p 00002000 08:30 17627                      /root/memlab/showmaps
+    5add0f1d8000-5add0f1d9000 r--p 00002000 08:30 17627                      /root/memlab/showmaps
+    5add0f1d9000-5add0f1da000 rw-p 00003000 08:30 17627                      /root/memlab/showmaps
+    5add1f286000-5add1f2a7000 rw-p 00000000 00:00 0                          [heap]
+    7b61a1000000-7b61a1028000 r--p 00000000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+    7b61a1028000-7b61a11b1000 r-xp 00028000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+    7b61a11b1000-7b61a1200000 r--p 001b1000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+    7b61a1200000-7b61a1204000 r--p 001ff000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+    7b61a1204000-7b61a1206000 rw-p 00203000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+    7b61a1206000-7b61a1213000 rw-p 00000000 00:00 0 
+    7b61a1356000-7b61a138c000 rw-p 00000000 00:00 0 
+    7b61a1394000-7b61a1396000 rw-p 00000000 00:00 0 
+    7b61a1396000-7b61a1397000 r--p 00000000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+    7b61a1397000-7b61a13c2000 r-xp 00001000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+    7b61a13c2000-7b61a13cc000 r--p 0002c000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+    7b61a13cc000-7b61a13ce000 r--p 00036000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+    7b61a13ce000-7b61a13d0000 rw-p 00038000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+    7ffe83771000-7ffe83793000 rw-p 00000000 00:00 0                          [stack]
+    7ffe837ed000-7ffe837f1000 r--p 00000000 00:00 0                          [vvar]
+    7ffe837f1000-7ffe837f3000 r-xp 00000000 00:00 0                          [vdso]
+
+================================================================
+## 2. 与原书图 10-1（内核 2.4 · i386）逐项对照
+================================================================
+    最低映射地址 = 0x5add0f1d5000   最高映射地址 = 0x7ffe837f3000
+    最高地址位宽 = 47 位（x86-64 用户空间 47 位，上界 0x7fff_ffff_ffff）
+    映射区间总数 = 22
+
+    原书图 10-1 的坐标          本次实测（x86-64, glibc 2.39）
+    --------------------------  ------------------------------------------------
+    0x08048000 代码段起点            0x5add0f1d5000-0x5add0f1d6000 r--p  /root/memlab/showmaps
+    0x40000000 共享库区             0x7b61a1000000-0x7b61a1028000 r--p  /usr/lib/x86_64-linux-gnu/libc.so.6
+    0xbfffffff 栈顶               0x7ffe83771000-0x7ffe83793000 rw-p  [stack]
+    （heap 紧随 BSS）               0x5add1f286000-0x5add1f2a7000 rw-p  [heap]
+
+    结论：
+      · 代码段不在 0x08048000 —— 默认 PIE，装在 mmap 区（0x55.. / 0x56..）
+      · 共享库不在 0x40000000 —— 与代码段、堆一起挤在 mmap 区，随机布局
+      · 栈顶不是 0xbfffffff —— 在 0x7ffc.. 一带，向下增长
+      · 堆首地址 = BSS 末尾页对齐处，brk 停在那儿（不再接在 0x08048000 后）
+
+================================================================
+## 3. 栈帧：rbp 帧指针、红区、以及 -O2 下帧指针消失
+================================================================
+$ gcc -O0 -fno-omit-frame-pointer -c frame.c -o frame_o0.o
+  (exit=0)
+0000000000000000 <add3>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	mov    %rsp,%rbp
+   8:	mov    %edi,-0x14(%rbp)
+   b:	mov    %esi,-0x18(%rbp)
+   e:	mov    %edx,-0x1c(%rbp)
+  11:	mov    -0x14(%rbp),%edx
+  14:	mov    -0x18(%rbp),%eax
+  17:	add    %eax,%edx
+  19:	mov    -0x1c(%rbp),%eax
+  1c:	add    %edx,%eax
+  1e:	mov    %eax,-0x8(%rbp)
+  21:	mov    -0x8(%rbp),%eax
+  24:	add    %eax,%eax
+  26:	mov    %eax,-0x4(%rbp)
+  29:	mov    -0x4(%rbp),%eax
+  2c:	pop    %rbp
+  2d:	ret
+--- 同样源码 -O2（帧指针默认被省掉，rbp 变回通用寄存器）---
+$ gcc -O2 -c frame.c -o frame_o2.o
+  (exit=0)
+0000000000000000 <add3>:
+   0:	endbr64
+   4:	add    %esi,%edi
+   6:	add    %edx,%edi
+   8:	lea    (%rdi,%rdi,1),%eax
+   b:	ret
+--- x86-64 特有：128 字节红区（red zone），叶子函数可以不动 rsp ---
+$ gcc -O2 -fno-stack-protector -c redzone.c -o redzone.o
+  (exit=0)
+  默认（-O2）：没有 sub $N,%rsp，直接往 -0x28(%rsp) 写 —— 那 128 字节就是红区
+0000000000000000 <leaf>:
+   0:	endbr64
+   4:	lea    0x1(%rdi),%rax
+   8:	mov    %rdi,-0x28(%rsp)
+   d:	mov    %rax,-0x20(%rsp)
+  12:	lea    0x2(%rdi),%rax
+  16:	add    $0x3,%rdi
+  1a:	mov    %rax,-0x18(%rsp)
+  1f:	mov    %rdi,-0x10(%rsp)
+  24:	mov    -0x28(%rsp),%rax
+  29:	mov    -0x20(%rsp),%rsi
+  2e:	mov    -0x18(%rsp),%rcx
+  33:	mov    -0x10(%rsp),%rdx
+  38:	add    %rsi,%rax
+  3b:	add    %rcx,%rax
+  3e:	add    %rdx,%rax
+  41:	ret
+$ gcc -O2 -fno-stack-protector -mno-red-zone -c redzone.c -o redzone_norz.o
+  (exit=0)
+  -mno-red-zone（内核代码必须这么编，中断会踩坏红区）：先 sub rsp 再写
+0000000000000000 <leaf>:
+   0:	endbr64
+   4:	sub    $0x28,%rsp
+   8:	lea    0x1(%rdi),%rax
+   c:	mov    %rdi,(%rsp)
+  10:	mov    %rax,0x8(%rsp)
+  15:	lea    0x2(%rdi),%rax
+  19:	add    $0x3,%rdi
+  1d:	mov    %rax,0x10(%rsp)
+  22:	mov    %rdi,0x18(%rsp)
+  27:	mov    (%rsp),%rax
+  2b:	mov    0x8(%rsp),%rsi
+  30:	mov    0x10(%rsp),%rcx
+  35:	mov    0x18(%rsp),%rdx
+  3a:	add    $0x28,%rsp
+  3e:	add    %rsi,%rax
+  41:	add    %rcx,%rax
+  44:	add    %rdx,%rax
+  47:	ret
+--- 未初始化局部变量：MSVC Debug 填 0xCC（书里图 10-6），gcc 用 -ftrivial-auto-var-init ---
+$ gcc -O0 -o uninit_default uninit.c
+  (exit=0)
+  默认（栈上残留）：            00000000 00000000 ded88af0 000072d5
+$ gcc -O0 -ftrivial-auto-var-init=pattern -o uninit_pattern uninit.c
+  (exit=0)
+  -ftrivial-auto-var-init=pattern：fefefefe fefefefe fefefefe fefefefe
+$ gcc -O0 -ftrivial-auto-var-init=zero -o uninit_zero uninit.c
+  (exit=0)
+  -ftrivial-auto-var-init=zero：   00000000 00000000 00000000 00000000
+  gcc 的 pattern 是 0xFE（不是 MSVC 的 0xCC，0xCCCC 在 GBK 里正好是烫）
+
+================================================================
+## 4. 栈的大小与爆栈
+================================================================
+$ ulimit -s
+8192
+$ getconf PTHREAD_STACK_MIN
+16384
+$ gcc -O0 -o stacksize stacksize.c -lpthread
+  (exit=0)
+  主线程栈上的局部变量地址 = 0x7ffcc2e59eaf
+  线程默认栈大小 = 8388608 字节 (8 MB)
+$ gcc -O0 -o deep deep.c
+  (exit=0)
+$ (ulimit -s 8192; ./deep)   # 默认 8MB
+    开始无限递归...
+    捕获信号 11（Segmentation fault），栈已撑爆
+    崩溃时递归深度 = 14963 层
+    触发的地址     = 0x7ffc1cdc6ff8
+$ (ulimit -s 1024; ./deep)   # 栈上限压到 1MB
+    开始无限递归...
+    捕获信号 11（Segmentation fault），栈已撑爆
+    崩溃时递归深度 = 1850 层
+    触发的地址     = 0x7fff98e6aec8
+
+================================================================
+## 5. 调用惯例：x86-64 System V 的整数参数全走寄存器
+================================================================
+$ gcc -O2 -c callconv.c -o callconv.o
+  (exit=0)
+0000000000000000 <caller>:
+   0:	endbr64
+   4:	sub    $0x8,%rsp
+   8:	mov    $0x6,%r9d
+   e:	mov    $0x5,%r8d
+  14:	mov    $0x4,%ecx
+  19:	push   $0x8
+  1b:	mov    $0x3,%edx
+  20:	mov    $0x2,%esi
+  25:	mov    $0x1,%edi
+  2a:	push   $0x7
+  2c:	call   31 <caller+0x31>
+  31:	add    $0x18,%rsp
+  35:	ret
+  前 6 个整数参数：rdi rsi rdx rcx r8 r9；第 7 个起才入栈（这里 7、8 是 push 进去的）
+$ gcc -O0 -fno-omit-frame-pointer -c callconv2.c -o callconv2.o
+  (exit=0)
+  调用方 -O0 的视角：前 6 个先写进寄存器，7/8 压栈
+0000000000000000 <g8>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	mov    %rsp,%rbp
+   8:	push   $0x8
+   a:	push   $0x7
+   c:	mov    $0x6,%r9d
+  12:	mov    $0x5,%r8d
+  18:	mov    $0x4,%ecx
+  1d:	mov    $0x3,%edx
+  22:	mov    $0x2,%esi
+  27:	mov    $0x1,%edi
+  2c:	call   31 <g8+0x31>
+  31:	add    $0x10,%rsp
+  35:	leave
+  36:	ret
+  被调方 -O0 的视角（对应书里图 10-4 的 rbp+8/rbp+12，这里是 rbp+16/rbp+24）：
+$ gcc -O0 -fno-omit-frame-pointer -c callee8.c -o callee8.o
+  (exit=0)
+0000000000000000 <f>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	mov    %rsp,%rbp
+   8:	mov    %edi,-0x14(%rbp)
+   b:	mov    %esi,-0x18(%rbp)
+   e:	mov    %edx,-0x1c(%rbp)
+  11:	mov    %ecx,-0x20(%rbp)
+  14:	mov    %r8d,-0x24(%rbp)
+  18:	mov    %r9d,-0x28(%rbp)
+  1c:	mov    -0x14(%rbp),%edx
+  1f:	mov    -0x18(%rbp),%eax
+  ……只有第 7、8 个参数才从栈上读（rbp+16 / rbp+24，每槽 8 字节）：
+       b:	mov    %esi,-0x18(%rbp)
+      1f:	mov    -0x18(%rbp),%eax
+      38:	mov    0x10(%rbp),%eax
+      3d:	mov    0x18(%rbp),%eax
+--- 名字修饰：书里 cdecl 的 _foo / stdcall 的 _foo@12 在 x86-64 上都不存在 ---
+$ gcc -c nm.c -o nm.o
+nm.c:2:1: warning: ‘stdcall’ attribute ignored [-Wattributes]
+    2 | int __attribute__((stdcall)) bar(int n) { return n; }
+      | ^~~
+nm.c:3:1: warning: ‘fastcall’ attribute ignored [-Wattributes]
+    3 | int __attribute__((fastcall)) baz(int n) { return n; }
+      | ^~~
+  (exit=0)
+  目标文件里的符号名（注意没有任何前缀/后缀）：
+    0000000000000020 T bar
+    0000000000000030 T baz
+    0000000000000000 T foo
+--- 想用微软那套寄存器约定：__attribute__((ms_abi)) ---
+$ gcc -O2 -c msabi.c -o msabi.o
+  (exit=0)
+0000000000000000 <call_ms>:
+   0:	endbr64
+   4:	sub    $0x10,%rsp
+   8:	mov    $0x4,%r9d
+   e:	mov    $0x3,%r8d
+  14:	mov    $0x2,%edx
+  19:	push   $0x5
+  1b:	mov    $0x1,%ecx
+  20:	sub    $0x20,%rsp
+  24:	call   29 <call_ms+0x29>
+  29:	add    $0x38,%rsp
+  2d:	ret
+  ms_abi 第 1、2 个参数在 rcx/rdx；System V 是 rdi/rsi
+
+================================================================
+## 6. 返回值传递：≤16 字节走 rax[:rdx]，>16 字节走隐藏指针（sret）
+================================================================
+$ gcc -O0 -o ret ret.c
+  (exit=0)
+sizeof: S8=8 S16=16 S24=24 S128=128
+值: 1 2 3 7
+--- f8 ---
+0000000000001169 <f8>:
+    1169:	endbr64
+    116d:	push   %rbp
+    116e:	mov    %rsp,%rbp
+    1171:	movq   $0x1,-0x8(%rbp)
+    1179:	mov    -0x8(%rbp),%rax
+    117d:	pop    %rbp
+    117e:	ret
+
+--- f16 ---
+000000000000117f <f16>:
+    117f:	endbr64
+    1183:	push   %rbp
+    1184:	mov    %rsp,%rbp
+    1187:	movq   $0x1,-0x10(%rbp)
+    118f:	movq   $0x2,-0x8(%rbp)
+    1197:	mov    -0x10(%rbp),%rax
+    119b:	mov    -0x8(%rbp),%rdx
+    119f:	pop    %rbp
+    11a0:	ret
+
+--- f24 ---
+00000000000011a1 <f24>:
+    11a1:	endbr64
+    11a5:	push   %rbp
+    11a6:	mov    %rsp,%rbp
+    11a9:	mov    %rdi,-0x28(%rbp)
+    11ad:	movq   $0x1,-0x20(%rbp)
+    11b5:	movq   $0x2,-0x18(%rbp)
+    11bd:	movq   $0x3,-0x10(%rbp)
+    11c5:	mov    -0x28(%rbp),%rcx
+    11c9:	mov    -0x20(%rbp),%rax
+    11cd:	mov    -0x18(%rbp),%rdx
+    11d1:	mov    %rax,(%rcx)
+--- f128 ---
+00000000000011e6 <f128>:
+    11e6:	endbr64
+    11ea:	push   %rbp
+    11eb:	mov    %rsp,%rbp
+    11ee:	push   %rbx
+    11ef:	sub    $0xa8,%rsp
+    11f6:	mov    %rdi,-0xa8(%rbp)
+    11fd:	mov    %fs:0x28,%rax
+    1206:	mov    %rax,-0x18(%rbp)
+    120a:	xor    %eax,%eax
+    120c:	movb   $0x7,-0xa0(%rbp)
+    1213:	mov    -0xa8(%rbp),%rax
+--- 调用点：f24 与 f128 的隐藏参数都藏在 rdi 里 ---
+        1325:	mov    %rdx,-0xb8(%rbp)
+        132c:	lea    -0xb0(%rbp),%rax
+        1333:	mov    %rax,%rdi
+        1336:	call   11a1 <f24>
+        133b:	lea    -0x90(%rbp),%rax
+        1342:	mov    %rax,%rdi
+        1345:	call   11e6 <f128>
+        134a:	movzbl -0x90(%rbp),%eax
+
+================================================================
+## 7. 堆：brk 还是 mmap —— glibc 的两条路
+================================================================
+$ gcc -O0 -o heap1 heap1.c
+  (exit=0)
+$ strace -e trace=brk,mmap ./heap1
+    brk(NULL)                               = 0x5c545ffde000
+    mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x732848700000
+    mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7328486f5000
+    brk(NULL)                               = 0x5c545ffde000
+    brk(0x5c545ffff000)                     = 0x5c545ffff000
+    mmap(NULL, 208896, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7328486c2000
+    mmap(NULL, 1052672, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7328482ff000
+  读法：brk(0x...) 是堆顶移动；mmap 出匿名可读写的块（208896 / 1052672）才是大块分配
+
+================================================================
+## 8. MMAP_THRESHOLD 是可变的：一次 free 就能把它顶上去
+================================================================
+$ gcc -O0 -o thresh thresh.c
+  (exit=0)
+  默认阈值(128KB)之下        malloc(65536  ) = 0x58261fd5f2a0  hblkhd      +0  → brk 堆
+  默认阈值(128KB)之上        malloc(1048576) = 0x77192c10a010  hblkhd +1052672  → mmap
+  刚 free 过 1MB，再来 512KB  malloc(524288 ) = 0x58261fd702c0  hblkhd      +0  → brk 堆
+  mallopt 压回 64KB 后 700KB    malloc(716800 ) = 0x77192c15b010  hblkhd +720896  → mmap
+  规则：free 一个 mmap 块会把阈值抬到该块大小（64 位上界 32MB）；
+        抬上去后同类请求改走 brk，省掉 mmap/munmap；mallopt 可以钉死它。
+$ strace -e trace=brk ./thresh
+    brk(NULL)                               = 0x5e4b768be000
+    brk(NULL)                               = 0x5e4b768be000
+    brk(0x5e4b768df000)                     = 0x5e4b768df000
+    brk(0x5e4b76970000)                     = 0x5e4b76970000
+      默认阈值(128KB)之下        malloc(65536  ) = 0x5e4b768be2a0  hblkhd      +0  → brk 堆
+      刚 free 过 1MB，再来 512KB  malloc(524288 ) = 0x5e4b768cf2c0  hblkhd      +0  → brk 堆
+--- mallinfo2：brk 区(arena) 与 mmap 区(hblkhd) 分开统计 ---
+$ gcc -O0 -o mi mi.c
+  (exit=0)
+  起始     arena=0  hblkhd=0  uordblks=0
+  +1KB       arena=135168  hblkhd=0  uordblks=5776
+  +1MB       arena=135168  hblkhd=1052672  uordblks=5776
+
+================================================================
+## 9. 一个 chunk 长什么样：tcache + size|flags
+================================================================
+$ gcc -O0 -o chunk chunk.c
+  (exit=0)
+malloc(0x100) = 0x6081af4002a0, malloc_usable_size = 264
+  chunk 头（p-16 起 32 字节：前 8 字节 prev_size，后 8 字节 size|flags）
+    0x6081af400290  00 00 00 00 00 00 00 00 11 01 00 00 00 00 00 00 
+    0x6081af4002a0  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+  size 字段 = 0x111 → chunk 大小 = 272，低 3 位 flags = 0x1（PREV_INUSE）
+  free 之后（tcache 把 fd/key 写进了用户区前 16 字节）
+    0x6081af400290  00 00 00 00 00 00 00 00 11 01 00 00 00 00 00 00 
+    0x6081af4002a0  00 f4 1a 08 06 00 00 00 3b c3 ef 1a db 54 25 8e 
+  再 malloc(0x100) = 0x6081af4002a0  （tcache 命中，拿回同一块）
+
+================================================================
+## 10. 到底能 malloc 多大？
+================================================================
+$ cat /proc/sys/vm/overcommit_memory
+0
+$ gcc -O2 -o maxmalloc maxmalloc.c
+  (exit=0)
+$ ./maxmalloc   # 默认 overcommit
+  幂次探测：成功到 17179869184 字节 = 16.00 GB
+  二分逼近：最大约 25990004736 字节 = 24.21 GB
+$ (ulimit -v 1048576; ./maxmalloc)   # 地址空间限 1GB
+    幂次探测：成功到 536870912 字节 = 0.50 GB
+    二分逼近：最大约 1070596096 字节 = 1.00 GB
+  上限 = min(地址空间限额, 物理内存+swap 的 overcommit 余量)。
+  书上 2.9GB / 1.9GB 是 i386 32 位地址空间的产物，x86-64 上这两个数字不复存在。
+
+================================================================
+## 11. 手写 first-fit 空闲链表分配器（对应书里图 10-15 / 10-16）
+================================================================
+$ gcc -O0 -o mymalloc mymalloc.c
+  (exit=0)
+  初始                     [FREE 1048576] 
+  a = malloc(100)  -> 0x7fc577b00018
+  b = malloc(1000) -> 0x7fc577b00098
+  c = malloc(300)  -> 0x7fc577b00498
+  三块之后               [USED 128] [USED 1024] [USED 336] [FREE 1047088] 
+  free(b)                    [USED 128] [FREE 1024] [USED 336] [FREE 1047088] 
+  free(a)（与 b 合并）  [FREE 1152] [USED 336] [FREE 1047088] 
+  c 仍可正常读写 300 字节
+
+================================================================
+## 12. 位图分配器（对应书里图 10-17）
+================================================================
+$ gcc -O0 -o bitmap bitmap.c
+  (exit=0)
+  位图 : 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 
+  块号 : 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0 
+  balloc(3) -> 起始块 0
+  位图 : 00 00 00 00 00 00 00 00 00 00 00 00 00 10 10 11 
+  块号 : 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0 
+  balloc(1) -> 起始块 3
+  位图 : 00 00 00 00 00 00 00 00 00 00 00 00 11 10 10 11 
+  块号 : 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0 
+  balloc(4) -> 起始块 4
+  位图 : 00 00 00 00 00 00 00 00 10 10 10 11 11 10 10 11 
+  块号 : 15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0 
+
+================================================================
+## 13. 再跑一次：ASLR 让本章所有地址都不可复现
+================================================================
+--- 第 1 次运行 showmaps ---
+    &g_inited (.data)      0x636aee3b6010
+    &s_local (static)      0x636aee3b6014
+    malloc(200K)           0x7b249a581010
+    &argc (stack)          0x7fff87ea8c5c
+    cur brk                0x636b17445000
+--- 第 2 次运行 showmaps ---
+    &g_inited (.data)      0x595537faf010
+    &s_local (static)      0x595537faf014
+    malloc(200K)           0x74cc634a0010
+    &argc (stack)          0x7fff3564e8dc
+    cur brk                0x595540fb4000
+  所以本章记的应当是布局与方向，而不是任何具体常量；书里的 0x08048000 只是那个年代的产物。
+
+================================================================
+## 完
+================================================================

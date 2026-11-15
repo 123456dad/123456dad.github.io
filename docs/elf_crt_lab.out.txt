@@ -1,0 +1,359 @@
+
+================================================================
+## 0. 环境
+================================================================
+Linux 6.6.87.2-microsoft-standard-WSL2
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39
+
+================================================================
+## 1. glibc 的启动文件：crt1.o / Scrt1.o / crti.o / crtn.o 到底在哪、多大
+================================================================
+  crt1.o       /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crt1.o     1792 字节
+  Scrt1.o      /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/Scrt1.o     1656 字节
+  crti.o       /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crti.o     1192 字节
+  crtn.o       /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crtn.o      760 字节
+  crtbegin.o   /usr/lib/gcc/x86_64-linux-gnu/13/crtbegin.o                        2448 字节
+  crtbeginS.o  /usr/lib/gcc/x86_64-linux-gnu/13/crtbeginS.o                       2752 字节
+  crtend.o     /usr/lib/gcc/x86_64-linux-gnu/13/crtend.o                          1168 字节
+  crtendS.o    /usr/lib/gcc/x86_64-linux-gnu/13/crtendS.o                         1168 字节
+  crtbeginT.o  /usr/lib/gcc/x86_64-linux-gnu/13/crtbeginT.o                       2968 字节
+  libc.so      /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/libc.so      283 字节
+  libc.a       /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/libc.a  6136944 字节
+  libm.so      /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/libm.so      140 字节
+--- 默认的可执行文件走哪套（PIE 用 Scrt1.o，-no-pie 用 crt1.o）---
+$ gcc -o t_pie t.c
+  (exit=0)
+    /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/Scrt1.o
+    /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crti.o
+    /usr/lib/gcc/x86_64-linux-gnu/13/crtbeginS.o
+    /usr/lib/gcc/x86_64-linux-gnu/13/crtendS.o
+    /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crtn.o
+--- -no-pie 版本 ---
+    /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crt1.o
+    /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crti.o
+    /usr/lib/gcc/x86_64-linux-gnu/13/crtbegin.o
+    /usr/lib/gcc/x86_64-linux-gnu/13/crtend.o
+    /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crtn.o
+  （原书第 11 章写的是 crt1.o/crti.o/crtn.o 三件套；PIE 时代多出 Scrt1.o，
+    crtbegin.o/crtend.o 来自 GCC 而不是 glibc，原书 11.2.1 已经点到了这一点）
+
+================================================================
+## 2. _start 的真面目（x86-64 版）
+================================================================
+--- 从 Scrt1.o 反汇编（这就是默认 PIE 可执行文件的入口）---
+0000000000000000 <_start>:
+   0:	endbr64
+   4:	xor    %ebp,%ebp
+   6:	mov    %rdx,%r9
+   9:	pop    %rsi
+   a:	mov    %rsp,%rdx
+   d:	and    $0xfffffffffffffff0,%rsp
+  11:	push   %rax
+  12:	push   %rsp
+  13:	xor    %r8d,%r8d
+  16:	xor    %ecx,%ecx
+  18:	mov    0x0(%rip),%rdi        # 1f <_start+0x1f>
+  1f:	call   *0x0(%rip)        # 25 <_start+0x25>
+  25:	hlt
+--- 已链接好的可执行文件里再看一遍（地址已重定位）---
+0000000000001040 <_start>:
+    1040:	endbr64
+    1044:	xor    %ebp,%ebp
+    1046:	mov    %rdx,%r9
+    1049:	pop    %rsi
+    104a:	mov    %rsp,%rdx
+    104d:	and    $0xfffffffffffffff0,%rsp
+    1051:	push   %rax
+    1052:	push   %rsp
+    1053:	xor    %r8d,%r8d
+    1056:	xor    %ecx,%ecx
+    1058:	lea    0xca(%rip),%rdi        # 1129 <main>
+    105f:	call   *0x2f73(%rip)        # 3fd8 <__libc_start_main@GLIBC_2.34>
+    1065:	hlt
+    1066:	cs nopw 0x0(%rax,%rax,1)
+
+
+================================================================
+## 3. 拦截 __libc_start_main：看 _start 到底递进来什么
+================================================================
+$ gcc -shared -fPIC -o pre.so pre.c
+  (exit=0)
+$ gcc -O0 -o hello hello.c
+  (exit=0)
+$ LD_PRELOAD=./pre.so ./hello A B
+  [拦截] __libc_start_main(
+             main      = 0x58ebec05e149
+             argc      = 3
+             ubp_av    = 0x7ffdba02e828   (argv[0]=./hello)
+             init      = (nil)   <- 书里是 __libc_csu_init
+             fini      = (nil)   <- 书里是 __libc_csu_fini
+             rtld_fini = 0x72b3b647b380   <- 来自 rdx
+             stack_end = 0x7ffdba02e818
+           )
+  hello, argc=3
+--- 关键：init / fini 都是 (nil)。glibc 2.34 删掉了 __libc_csu_init/__libc_csu_fini ---
+$ nm -D /lib/x86_64-linux-gnu/libc.so.6 | grep -c csu
+    （0 条 = 这两个符号在现代 glibc 里已经不存在）
+$ nm -D /lib/x86_64-linux-gnu/libc.so.6 | grep libc_start
+    000000000002a200 T __libc_start_main@@GLIBC_2.34
+    000000000002a200 T __libc_start_main@GLIBC_2.2.5
+
+================================================================
+## 4. 自己写一个 _start，绕过 crt1.o（复现书里那段启动汇编）
+================================================================
+$ gcc -c mystart.s -o mystart.o
+  (exit=0)
+$ gcc -nostartfiles -o hello_min hello.c mystart.o
+  (exit=0)
+$ ./hello_min   # 用自己写的 _start 启动
+  hello, argc=1
+$ LD_PRELOAD=./pre.so ./hello_min   # 确认走的确实是这条路径
+  [拦截] __libc_start_main(
+             main      = 0x62bc8cf5f030
+             argc      = 1
+             init      = (nil)   <- 书里是 __libc_csu_init
+             fini      = (nil)   <- 书里是 __libc_csu_fini
+             rtld_fini = 0x7b5887dd1380   <- 来自 rdx
+  hello, argc=1
+--- 反过来：直接用 -e main 把 main 当入口会怎样 ---
+$ gcc -nostartfiles -no-pie -Wl,-e,main -o hello_emain hello.c
+  (exit=0)
+$ ./hello_emain; echo exit=$?
+/root/crtlab_run.sh: line 119:   713 Segmentation fault      (core dumped) ./hello_emain
+  exit=139
+  main 以为 rdi/rsi 是 argc/argv（其实是启动器随手留的垃圾），返回时 ret 到垃圾地址
+
+================================================================
+## 5. .init_array 取代 .ctors：构造函数表到底长什么样
+================================================================
+$ g++ -O0 -o ginit global.cpp
+  (exit=0)
+--- 相关节（注意没有 .ctors，只有 .init_array / .fini_array）---
+    .init          addr=0000000000001000 size=00001b
+    .fini          addr=0000000000001218 size=00000d
+    .init_array    addr=0000000000003d98 size=000010
+    .fini_array    addr=0000000000003da8 size=000008
+--- 节里存的就是函数指针（每 8 字节一个）---
+    
+    ginit:     file format elf64-x86-64
+    
+    Contents of section .init_array:
+     3d98 60110000 00000000 c4110000 00000000  `...............
+--- 这些指针指向谁 ---
+    00000000000011c4 t _GLOBAL__sub_I_Hw
+    0000000000003d98 d __frame_dummy_init_array_entry
+    0000000000001160 t frame_dummy
+--- 再看 _GLOBAL__sub_I_ 本体：它把 ctor 调了，并向 __cxa_atexit 注册了 dtor ---
+00000000000011c4 <_GLOBAL__sub_I_Hw>:
+    11c4:	endbr64
+    11c8:	push   %rbp
+    11c9:	mov    %rsp,%rbp
+    11cc:	call   1187 <__static_initialization_and_destruction_0()>
+    11d1:	pop    %rbp
+    11d2:	ret
+    11d3:	nop
+
+--- 对照：__do_global_ctors_aux / __CTOR_LIST__ 这些符号还在吗 ---
+    __do_global_ctors_aux    符号出现次数 = 0
+    __CTOR_LIST__            符号出现次数 = 0
+    __CTOR_END__             符号出现次数 = 0
+    __DTOR_LIST__            符号出现次数 = 0
+    __libc_csu_init          符号出现次数 = 0
+
+================================================================
+## 6. constructor / destructor 属性与优先级（对照 MSVC 的 .CRT$XCU 字母序）
+================================================================
+$ gcc -O0 -o ctor ctor.c
+  (exit=0)
+    .init_array        addr=0000000000003d90 size=000020
+    .fini_array        addr=0000000000003db0 size=000018
+$ ./ctor
+    ctor 101
+    ctor 102
+    ctor 默认优先级
+    main
+    dtor 默认优先级
+    dtor 101
+  规则：构造按优先级从小到大；析构反着来。111 以下留给实现，用户只能用 101 以上。
+
+================================================================
+## 7. 全局构造/析构的顺序：跨编译单元、静态对象、atexit
+================================================================
+$ g++ -O0 -o order m.cpp a.cpp b.cpp
+  (exit=0)
+$ ./order   # 注意链接顺序 a.o 在 b.o 之前
+    M()
+    A()
+    B()
+    main()
+    atexit 注册的函数
+    ~B()
+    ~A()
+    ~M()
+  结论：构造按链接顺序 + 单元内定义顺序，析构严格逆序；atexit 注册的排在最前（最后才跑）。
+        这正是 C++ 著名的静态初始化顺序问题——跨 TU 的顺序只有链接顺序保证。
+--- -fno-use-cxa-atexit：改用 atexit 注册析构（会丢掉 __dso_handle）---
+$ g++ -O0 -fno-use-cxa-atexit -o order_no m.cpp a.cpp b.cpp
+  (exit=0)
+                     U __cxa_atexit@GLIBC_2.2.5
+    0000000000001380 t atexit
+
+================================================================
+## 8. TLS 的四种模型：__thread 变量到底怎么寻址
+================================================================
+$ gcc -O0 -o tls tls.c -lpthread
+  (exit=0)
+  主线程: &tls_var=0x7ae39c859738  tls_var=42
+  子线程: &tls_var=0x7ae39c5ff6b8  tls_var=142
+  回到主线程: tls_var=42（没被子线程改掉）
+--- TLS 段（PT_TLS）与 .tdata/.tbss ---
+      LOAD           0x000000 0x0000000000000000 0x0000000000000000 0x000740 0x000740 R   0x1000
+      LOAD           0x001000 0x0000000000001000 0x0000000000001000 0x0002c5 0x0002c5 R E 0x1000
+      LOAD           0x002000 0x0000000000002000 0x0000000000002000 0x00019c 0x00019c R   0x1000
+      LOAD           0x002d98 0x0000000000003d98 0x0000000000003d98 0x000278 0x000280 RW  0x1000
+      TLS            0x002d98 0x0000000000003d98 0x0000000000003d98 0x000008 0x000008 R   0x4
+    .tdata   addr=0000000000003d98 size=000008
+--- 访问方式：local-exec 直接 %fs:偏移 ---
+        11b9:	mov    %fs:0xfffffffffffffff8,%eax
+        11c4:	mov    %eax,%fs:0xfffffffffffffff8
+        11cc:	mov    %fs:0xfffffffffffffff8,%eax
+        11d4:	mov    %fs:0x0,%rdx
+        1210:	mov    %fs:0x28,%rax
+        121f:	mov    %fs:0xfffffffffffffff8,%eax
+        1227:	mov    %fs:0x0,%rdx
+        127e:	mov    %fs:0xfffffffffffffff8,%eax
+--- 换模型（-ftls-model=）：看重定位类型就分出胜负 ---
+先看 .o 阶段（编译器生成的原始重定位）：
+  local-exec       R_X86_64_TPOFF32 
+  initial-exec     R_X86_64_GOTTPOFF 
+  global-dynamic   R_X86_64_TLSGD 
+  local-dynamic    R_X86_64_TLSLD 
+
+再链接成 .so（.rela.dyn 里的样子）：
+
+  [local-exec]
+    编不出来（这本身就是结论）：
+      /usr/bin/ld: /tmp/cc4ecVrn.o: relocation R_X86_64_TPOFF32 against symbol `tls_var' can not be used when making a shared object; recompile with -fPIC
+      /usr/bin/ld: failed to set dynamic section sizes: bad value
+      collect2: error: ld returned 1 exit status
+
+  [initial-exec]
+    重定位: R_X86_64_TPOFF64×1  
+    __tls_get_addr 未定义符号: 0
+    访问指令：
+          10f8:	mov    %fs:(%rbx),%ecx
+          111e:	mov    %fs:(%rbx),%edx
+          123b:	mov    %fs:(%rdx),%eax
+
+  [global-dynamic]
+    重定位: R_X86_64_DTPMOD64×1  R_X86_64_DTPOFF64×1  
+    __tls_get_addr 未定义符号: 1
+    访问指令：
+          1101:	data16 data16 rex.W call 10a0 <__tls_get_addr@plt>
+          1250:	data16 data16 rex.W call 10a0 <__tls_get_addr@plt>
+
+  [local-dynamic]
+    重定位: R_X86_64_DTPMOD64×1  
+    __tls_get_addr 未定义符号: 1
+    访问指令：
+          1100:	call   10a0 <__tls_get_addr@plt>
+          124f:	call   10a0 <__tls_get_addr@plt>
+
+  local-exec      ：TPOFF32，链接期就把相对 fs 基址的偏移算死 —— 所以 .so 里根本不能用
+  initial-exec    ：TPOFF64，偏移由动态链接器装载时填，一条 mov %fs:off(%rbx) 直达
+  global-dynamic  ：TLSGD → GOT 里一对 DTPMOD64+DTPOFF64，每次访问都 call __tls_get_addr
+  local-dynamic   ：TLSLD → GOT 里只有 DTPMOD64，模块 ID 本地已知，少查一次表
+  （gcc 的合法取值是 global-dynamic，不是 general-dynamic —— 写错直接 unknown TLS model）
+  这套四种模型与 MSVC 的 __declspec(thread) + TEB TLS 数组，是同一个问题的两套答案。
+
+================================================================
+## 9. 运行库与多线程：errno / strtok / strtok_r
+================================================================
+$ gcc -O0 -o thr thr.c -lpthread
+  (exit=0)
+  --- errno 是每线程一份（它是宏，展开成 __errno_location()）---
+    线程 111: errno=111  &errno=0x7776539ff648
+    线程 222: errno=222  &errno=0x7776531fe648
+  --- 两个线程同时用 strtok(",") 切不同的串（barrier 保证交错）---
+    [strtok  ] 串=a,b,c  第一次->a      第二次->3     
+    [strtok  ] 串=1,2,3  第一次->1      第二次->2     
+  --- 换成 strtok_r（状态存在调用者自己的 save 里）---
+    [strtok_r] 串=a,b,c  第一次->a      第二次->b     
+    [strtok_r] 串=1,2,3  第一次->1      第二次->2     
+  注意上看那段：strtok 的第二个线程会把第一个线程的位置改成自己的，
+--- errno 的实现：确实是个宏 ---
+    #define errno (*__errno_location ())
+
+================================================================
+## 10. fread 的 Linux 版：从 fread 到 read(2)
+================================================================
+$ grep -n 'define BUFSIZ' /usr/include/stdio.h
+    100:#define BUFSIZ 8192
+$ gcc -O0 -o sf sf.c
+  (exit=0)
+  sizeof(FILE)=216
+    测试文件大小 = 102400 字节
+$ gcc -O0 -o fread1 fread1.c
+  (exit=0)
+$ ./fread1
+    fread(1) -> 1 字节，读到 '0'，fileno=3
+    fread(1) -> 1 字节，读到 '1'，fileno=3
+    fread(1) -> 1 字节，读到 '2'，fileno=3
+$ strace -e trace=read,openat ./fread1   # 只读 3 字节，内核却给了 4KB
+    read(3, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\220\243\2\0\0\0\0\0"..., 832) = 832
+    read(3, "01234567890123456789012345678901"..., 4096) = 4096
+  这就是缓冲区：第一次 fread 触发一次 read(3, buf, 4096)（st_blksize），
+  后两次直接从用户态缓冲里取，一次系统调用都不用。
+
+================================================================
+## 11. 三种缓冲模式与 stdbuf：write 次数差多少
+================================================================
+$ gcc -O0 -o buf buf.c
+  (exit=0)
+  默认（重定向到文件=全缓冲） write 次数 = 1
+  _IONBF 无缓冲           write 次数 = 5
+  _IOLBF 行缓冲           write 次数 = 5
+  _IOFBF 全缓冲           write 次数 = 1
+$ stdbuf -o0 ./buf 0   # 不改源码，用 LD_PRELOAD 改缓冲
+  stdbuf -o0  write 次数 = 5
+  stdbuf -oL  write 次数 = 5
+  stdbuf -o16384 write 次数 = 1
+  stdbuf 的原理：LD_PRELOAD 一个 libstdbuf.so，在 main 之前对 stdout 调 setvbuf。
+  注意 stdbuf 的取值是 0 / L / 字节数，没有 -oB 这种写法（写错会报 invalid mode）。
+
+================================================================
+## 12. 文本换行：原书讲 MSVC 把 \r\n 转成 \n，Linux 侧是什么都不做
+================================================================
+$ gcc -O0 -o crlf crlf.c
+  (exit=0)
+    byte[0] = 0x61
+    byte[1] = 0x0d
+    byte[2] = 0x0a
+    byte[3] = 0x62
+    byte[4] = 0x0d
+    byte[5] = 0x0a
+    byte[6] = 0x63
+    byte[7] = 0x0d
+    byte[8] = 0x0a
+  文件里是 0x0d 0x0a，glibc 原样返回 —— 换行转换是 MSVC CRT 的行为，不是 C 标准的要求。
+  想看也不难：wine 之外没有 glibc 开关能做这事，只能自己过滤（或用 fmemopen 之类的自定义流）。
+
+================================================================
+## 13. 把几个数字钉住
+================================================================
+  启动文件个数（gcc 默认 PIE 可执行文件）：
+    5
+  .init_array / .fini_array 条目数：
+    ginit  .init_array  size=0x000010 → 2 个函数指针
+    ginit  .fini_array  size=0x000008 → 1 个函数指针
+    ctor   .init_array  size=0x000020 → 4 个函数指针
+    ctor   .fini_array  size=0x000018 → 3 个函数指针
+  PT_TLS 段：
+      TLS            0x002d98 0x0000000000003d98 0x0000000000003d98 0x000008 0x000008 R   0x4
+  sizeof(FILE) = 216
+
+================================================================
+## 完
+================================================================

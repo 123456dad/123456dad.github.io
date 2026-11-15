@@ -1,0 +1,10 @@
+# 统一用 LF：笔记里的 .sh 脚本要能在 WSL 里直接 bash 运行，
+# 一旦被转成 CRLF 会报 syntax error near unexpected token `$'\r'`
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.pdf binary

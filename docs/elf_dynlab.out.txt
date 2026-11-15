@@ -1,0 +1,436 @@
+
+
+================ 0. 源码：一个库 + 一个主程序 + 两个探针 ================
+
+$ ls -l *.c
+-rw-r--r-- 1 root root  553 Nov  1 18:10 host.c
+-rw-r--r-- 1 root root  495 Nov  1 18:10 main.c
+-rw-r--r-- 1 root root  103 Nov  1 18:10 mathx.c
+-rw-r--r-- 1 root root 1260 Nov  1 18:10 probe.c
+-rw-r--r-- 1 root root 1960 Nov  1 18:10 slot.c
+
+
+================ 1. 构建：链接期只对齐'名字'，不对齐'地址' ================
+
+$ gcc -fPIC -shared -O0 -o libmathx.so mathx.c
+
+$ gcc -O0 -o app main.c -L. -lmathx -Wl,-rpath,'$ORIGIN' -Wl,-z,lazy
+
+$ gcc -O0 -o probe probe.c -L. -lmathx -Wl,-rpath,'$ORIGIN' -Wl,-z,lazy
+
+$ gcc -O0 -o slot slot.c -L. -lmathx -Wl,-rpath,'$ORIGIN' -Wl,-z,lazy -ldl
+
+$ gcc -O0 -o host host.c -ldl
+
+$ file app libmathx.so
+app:         ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=5aa0cab8ffb1a3ebf324a409aa7d8731474f0f09, for GNU/Linux 3.2.0, not stripped
+libmathx.so: ELF 64-bit LSB shared object, x86-64, version 1 (SYSV), dynamically linked, BuildID[sha1]=bcd9f8eb5f64333216dbd3f41ec657a74eb98129, not stripped
+
+$ ldd ./app
+	linux-vdso.so.1 (0x00007ffe2f94c000)
+	libmathx.so => /root/dynelf/./libmathx.so (0x00007a9d53678000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007a9d53400000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007a9d53684000)
+
+$ ./app
+[1] 即将第一次调用 scale()
+    scale(7) = 21
+[2] 第一次调用结束
+[3] set_scale(10) 之后 scale(7) = 70
+[4] g_scale = 10
+
+
+================ 2. 链接期：库的'导出表' = .dynsym，程序的'依赖清单' = DT_NEEDED ================
+
+$ readelf --dyn-syms -W ./libmathx.so
+
+Symbol table '.dynsym' contains 8 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
+     1: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __cxa_finalize
+     2: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_registerTMCloneTable
+     3: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_deregisterTMCloneTable
+     4: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __gmon_start__
+     5: 0000000000001113    26 FUNC    GLOBAL DEFAULT   10 set_scale
+     6: 0000000000004008     4 OBJECT  GLOBAL DEFAULT   19 g_scale
+     7: 00000000000010f9    26 FUNC    GLOBAL DEFAULT   10 scale
+
+$ readelf --dyn-syms -W ./app
+
+Symbol table '.dynsym' contains 13 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
+     1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND set_scale
+     2: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND __libc_start_main@GLIBC_2.34 (2)
+     3: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_deregisterTMCloneTable
+     4: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND puts@GLIBC_2.2.5 (3)
+     5: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND printf@GLIBC_2.2.5 (3)
+     6: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __gmon_start__
+     7: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND scale
+     8: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND setvbuf@GLIBC_2.2.5 (3)
+     9: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_registerTMCloneTable
+    10: 0000000000004038     4 OBJECT  GLOBAL DEFAULT   27 g_scale
+    11: 0000000000004040     8 OBJECT  GLOBAL DEFAULT   27 stdout@GLIBC_2.2.5 (3)
+    12: 0000000000000000     0 FUNC    WEAK   DEFAULT  UND __cxa_finalize@GLIBC_2.2.5 (3)
+
+$ readelf -dW ./app | head -8
+
+Dynamic section at offset 0x2dc0 contains 28 entries:
+  Tag        Type                         Name/Value
+ 0x0000000000000001 (NEEDED)             Shared library: [libmathx.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]
+ 0x000000000000000c (INIT)               0x1000
+ 0x000000000000000d (FINI)               0x127c
+
+
+================ 3. .interp：内核只认这一行，它点出动态链接器的路径 ================
+
+$ readelf -x .interp ./app
+
+Hex dump of section '.interp':
+  0x00000318 2f6c6962 36342f6c 642d6c69 6e75782d /lib64/ld-linux-
+  0x00000328 7838362d 36342e73 6f2e3200          x86-64.so.2.
+
+
+
+================ 4. 调用点：不是 call 一个地址，而是 call 一张表（PLT） ================
+
+$ objdump -d --no-show-raw-insn --disassemble=main ./app
+
+./app:     file format elf64-x86-64
+
+
+Disassembly of section .init:
+
+Disassembly of section .plt:
+
+Disassembly of section .plt.got:
+
+Disassembly of section .plt.sec:
+
+Disassembly of section .text:
+
+00000000000011c9 <main>:
+    11c9:	endbr64
+    11cd:	push   %rbp
+    11ce:	mov    %rsp,%rbp
+    11d1:	mov    0x2e68(%rip),%rax        # 4040 <stdout@GLIBC_2.2.5>
+    11d8:	mov    $0x0,%ecx
+    11dd:	mov    $0x2,%edx
+    11e2:	mov    $0x0,%esi
+    11e7:	mov    %rax,%rdi
+    11ea:	call   10d0 <setvbuf@plt>
+    11ef:	lea    0xe12(%rip),%rax        # 2008 <_IO_stdin_used+0x8>
+    11f6:	mov    %rax,%rdi
+    11f9:	call   10a0 <puts@plt>
+    11fe:	mov    $0x7,%edi
+    1203:	call   10c0 <scale@plt>
+    1208:	mov    %eax,%esi
+    120a:	lea    0xe19(%rip),%rax        # 202a <_IO_stdin_used+0x2a>
+    1211:	mov    %rax,%rdi
+    1214:	mov    $0x0,%eax
+    1219:	call   10b0 <printf@plt>
+    121e:	lea    0xe18(%rip),%rax        # 203d <_IO_stdin_used+0x3d>
+    1225:	mov    %rax,%rdi
+    1228:	call   10a0 <puts@plt>
+    122d:	mov    $0xa,%edi
+    1232:	call   1090 <set_scale@plt>
+    1237:	mov    $0x7,%edi
+    123c:	call   10c0 <scale@plt>
+    1241:	mov    %eax,%esi
+    1243:	lea    0xe0e(%rip),%rax        # 2058 <_IO_stdin_used+0x58>
+    124a:	mov    %rax,%rdi
+    124d:	mov    $0x0,%eax
+    1252:	call   10b0 <printf@plt>
+    1257:	mov    0x2ddb(%rip),%eax        # 4038 <g_scale@@Base>
+    125d:	mov    %eax,%esi
+    125f:	lea    0xe1a(%rip),%rax        # 2080 <_IO_stdin_used+0x80>
+    1266:	mov    %rax,%rdi
+    1269:	mov    $0x0,%eax
+    126e:	call   10b0 <printf@plt>
+    1273:	mov    $0x0,%eax
+    1278:	pop    %rbp
+    1279:	ret
+
+Disassembly of section .fini:
+
+$ objdump -d --no-show-raw-insn -j .plt ./app
+
+./app:     file format elf64-x86-64
+
+
+Disassembly of section .plt:
+
+0000000000001020 <.plt>:
+    1020:	push   0x2fca(%rip)        # 3ff0 <_GLOBAL_OFFSET_TABLE_+0x8>
+    1026:	jmp    *0x2fcc(%rip)        # 3ff8 <_GLOBAL_OFFSET_TABLE_+0x10>
+    102c:	nopl   0x0(%rax)
+    1030:	endbr64
+    1034:	push   $0x0
+    1039:	jmp    1020 <_init+0x20>
+    103e:	xchg   %ax,%ax
+    1040:	endbr64
+    1044:	push   $0x1
+    1049:	jmp    1020 <_init+0x20>
+    104e:	xchg   %ax,%ax
+    1050:	endbr64
+    1054:	push   $0x2
+    1059:	jmp    1020 <_init+0x20>
+    105e:	xchg   %ax,%ax
+    1060:	endbr64
+    1064:	push   $0x3
+    1069:	jmp    1020 <_init+0x20>
+    106e:	xchg   %ax,%ax
+    1070:	endbr64
+    1074:	push   $0x4
+    1079:	jmp    1020 <_init+0x20>
+    107e:	xchg   %ax,%ax
+
+$ objdump -d --no-show-raw-insn -j .plt.sec ./app
+
+./app:     file format elf64-x86-64
+
+
+Disassembly of section .plt.sec:
+
+0000000000001090 <set_scale@plt>:
+    1090:	endbr64
+    1094:	jmp    *0x2f66(%rip)        # 4000 <set_scale@Base>
+    109a:	nopw   0x0(%rax,%rax,1)
+
+00000000000010a0 <puts@plt>:
+    10a0:	endbr64
+    10a4:	jmp    *0x2f5e(%rip)        # 4008 <puts@GLIBC_2.2.5>
+    10aa:	nopw   0x0(%rax,%rax,1)
+
+00000000000010b0 <printf@plt>:
+    10b0:	endbr64
+    10b4:	jmp    *0x2f56(%rip)        # 4010 <printf@GLIBC_2.2.5>
+    10ba:	nopw   0x0(%rax,%rax,1)
+
+00000000000010c0 <scale@plt>:
+    10c0:	endbr64
+    10c4:	jmp    *0x2f4e(%rip)        # 4018 <scale@Base>
+    10ca:	nopw   0x0(%rax,%rax,1)
+
+00000000000010d0 <setvbuf@plt>:
+    10d0:	endbr64
+    10d4:	jmp    *0x2f46(%rip)        # 4020 <setvbuf@GLIBC_2.2.5>
+    10da:	nopw   0x0(%rax,%rax,1)
+
+
+================ 5. 重定位表：装载时要填哪些槽、填成什么 ================
+
+$ readelf -rW ./app
+
+Relocation section '.rela.dyn' at offset 0x630 contains 10 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000003db0  0000000000000008 R_X86_64_RELATIVE                         11c0
+0000000000003db8  0000000000000008 R_X86_64_RELATIVE                         1180
+0000000000004030  0000000000000008 R_X86_64_RELATIVE                         4030
+0000000000003fc0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000003fc8  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fd0  0000000600000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003fd8  0000000900000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003fe0  0000000c00000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+0000000000004038  0000000a00000005 R_X86_64_COPY          0000000000004038 g_scale + 0
+0000000000004040  0000000b00000005 R_X86_64_COPY          0000000000004040 stdout@GLIBC_2.2.5 + 0
+
+Relocation section '.rela.plt' at offset 0x720 contains 5 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000004000  0000000100000007 R_X86_64_JUMP_SLOT     0000000000000000 set_scale + 0
+0000000000004008  0000000400000007 R_X86_64_JUMP_SLOT     0000000000000000 puts@GLIBC_2.2.5 + 0
+0000000000004010  0000000500000007 R_X86_64_JUMP_SLOT     0000000000000000 printf@GLIBC_2.2.5 + 0
+0000000000004018  0000000700000007 R_X86_64_JUMP_SLOT     0000000000000000 scale + 0
+0000000000004020  0000000800000007 R_X86_64_JUMP_SLOT     0000000000000000 setvbuf@GLIBC_2.2.5 + 0
+
+$ readelf -rW ./libmathx.so
+
+Relocation section '.rela.dyn' at offset 0x448 contains 8 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000003e60  0000000000000008 R_X86_64_RELATIVE                         10f0
+0000000000003e68  0000000000000008 R_X86_64_RELATIVE                         10b0
+0000000000004000  0000000000000008 R_X86_64_RELATIVE                         4000
+0000000000003fc0  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize + 0
+0000000000003fc8  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003fd0  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fd8  0000000600000006 R_X86_64_GLOB_DAT      0000000000004008 g_scale + 0
+0000000000003fe0  0000000400000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+
+
+================ 6. 文件里的 GOT：三个保留槽 + 指回 .plt 的占位值 ================
+
+$ readelf -SW ./app | grep -E 'got|plt'
+  [11] .rela.plt         RELA            0000000000000720 000720 000078 18  AI  6  25  8
+  [13] .plt              PROGBITS        0000000000001020 001020 000060 10  AX  0   0 16
+  [14] .plt.got          PROGBITS        0000000000001080 001080 000010 10  AX  0   0 16
+  [15] .plt.sec          PROGBITS        0000000000001090 001090 000050 10  AX  0   0 16
+  [24] .got              PROGBITS        0000000000003fc0 002fc0 000028 08  WA  0   0  8
+  [25] .got.plt          PROGBITS        0000000000003fe8 002fe8 000040 08  WA  0   0  8
+
+$ readelf -x .got.plt ./app
+
+Hex dump of section '.got.plt':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00003fe8 c03d0000 00000000 00000000 00000000 .=..............
+  0x00003ff8 00000000 00000000 30100000 00000000 ........0.......
+  0x00004008 40100000 00000000 50100000 00000000 @.......P.......
+  0x00004018 60100000 00000000 70100000 00000000 `.......p.......
+
+
+$ readelf -x .got ./app
+
+Hex dump of section '.got':
+  0x00003fc0 00000000 00000000 00000000 00000000 ................
+  0x00003fd0 00000000 00000000 00000000 00000000 ................
+  0x00003fe0 00000000 00000000                   ........
+
+
+
+================ 7. GOT 槽在调用前后的变化（ELF 版'读 IAT'） ================
+
+$ ./slot
+主程序装载基址 (load bias) = 0x63ceb5e43000
+
+[第一次调用 scale() 之前]
+  dl_iterate_phdr GOT 槽 @0x4000  →  0x70dd85b841a0
+  puts       GOT 槽 @0x4008  →  0x63ceb5e44040
+  printf     GOT 槽 @0x4010  →  0x70dd85a60100
+  scale      GOT 槽 @0x4018  →  0x63ceb5e44060
+
+调用 scale(7) = 21
+
+[第一次调用 scale() 之后]
+  dl_iterate_phdr GOT 槽 @0x4000  →  0x70dd85b841a0
+  puts       GOT 槽 @0x4008  →  0x63ceb5e44040
+  printf     GOT 槽 @0x4010  →  0x70dd85a60100
+  scale      GOT 槽 @0x4018  →  0x70dd85c480f9
+
+再调用 scale(7) = 21（这次不再查表）
+
+
+================ 8. 运行时探针：同一个变量，三种问法 ================
+
+$ ./probe
+&g_scale   (代码判定的地址)     = 0x56907db05060
+GOT[g_scale] 槽里的内容         = 0x56907db05060
+dlsym(RTLD_DEFAULT,"g_scale")  = 0x56907db05060
+dlsym(RTLD_DEFAULT,"scale")    = 0x78fb3de2e0f9
+dladdr(scale) → 定义在 /root/dynelf/libmathx.so
+调用一次 scale(7) = 21
+
+---- /proc/self/maps 里与本实验相关的行 ----
+56907db01000-56907db02000 r--p 00000000 08:30 57500                      /root/dynelf/probe
+56907db02000-56907db03000 r-xp 00001000 08:30 57500                      /root/dynelf/probe
+56907db03000-56907db04000 r--p 00002000 08:30 57500                      /root/dynelf/probe
+56907db04000-56907db05000 r--p 00002000 08:30 57500                      /root/dynelf/probe
+56907db05000-56907db06000 rw-p 00003000 08:30 57500                      /root/dynelf/probe
+78fb3de2d000-78fb3de2e000 r--p 00000000 08:30 47187                      /root/dynelf/libmathx.so
+78fb3de2e000-78fb3de2f000 r-xp 00001000 08:30 47187                      /root/dynelf/libmathx.so
+78fb3de2f000-78fb3de30000 r--p 00002000 08:30 47187                      /root/dynelf/libmathx.so
+78fb3de30000-78fb3de31000 r--p 00002000 08:30 47187                      /root/dynelf/libmathx.so
+78fb3de31000-78fb3de32000 rw-p 00003000 08:30 47187                      /root/dynelf/libmathx.so
+
+
+================ 9. 懒绑定：第一次调用才解析 ================
+
+--- 先看本机默认（不加 -z lazy）是什么 ---
+
+$ gcc -O0 -o app_default main.c -L. -lmathx -Wl,-rpath,'$ORIGIN'
+
+$ readelf -dW ./app_default | grep -E 'FLAGS'
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+
+$ readelf -SW ./app_default | grep -E '\.got'
+  [14] .plt.got          PROGBITS        0000000000001080 001080 000010 10  AX  0   0 16
+  [24] .got              PROGBITS        0000000000003f98 002f98 000068 08  WA  0   0  8
+
+$ readelf -x .got.plt ./app_default 2>&1 | head -3
+readelf: Warning: Section '.got.plt' was not dumped because it does not exist
+
+--- app（-z lazy）的绑定时机：binding 行应夹在 [1] 和 [2] 之间 ---
+
+$ LD_DEBUG=bindings ./app 2>&1 | grep -E "^\[|scale|g_scale"
+       713:	binding file /root/dynelf/libmathx.so [0] to ./app [0]: normal symbol `g_scale'
+       713:	binding file ./app [0] to /root/dynelf/libmathx.so [0]: normal symbol `g_scale'
+[1] 即将第一次调用 scale()
+       713:	binding file ./app [0] to /root/dynelf/libmathx.so [0]: normal symbol `scale'
+    scale(7) = 21
+[2] 第一次调用结束
+       713:	binding file ./app [0] to /root/dynelf/libmathx.so [0]: normal symbol `set_scale'
+[3] set_scale(10) 之后 scale(7) = 70
+[4] g_scale = 10
+
+--- 对照：LD_BIND_NOW=1，绑定全部提前到启动阶段 ---
+
+$ LD_BIND_NOW=1 LD_DEBUG=bindings ./app 2>&1 | grep -E "^\[|scale|g_scale"
+       716:	binding file /root/dynelf/libmathx.so [0] to ./app [0]: normal symbol `g_scale'
+       716:	binding file ./app [0] to /root/dynelf/libmathx.so [0]: normal symbol `g_scale'
+       716:	binding file ./app [0] to /root/dynelf/libmathx.so [0]: normal symbol `set_scale'
+       716:	binding file ./app [0] to /root/dynelf/libmathx.so [0]: normal symbol `scale'
+[1] 即将第一次调用 scale()
+    scale(7) = 21
+[2] 第一次调用结束
+[3] set_scale(10) 之后 scale(7) = 70
+[4] g_scale = 10
+
+
+================ 10. 数据符号的两种处理：COPY 重定位 vs GOT 间接 ================
+
+【默认】主程序非 PIC 引用库里的变量 → COPY 重定位（变量被复制进可执行文件）
+
+$ readelf -rW ./app | grep -E 'COPY'
+0000000000004038  0000000a00000005 R_X86_64_COPY          0000000000004038 g_scale + 0
+0000000000004040  0000000b00000005 R_X86_64_COPY          0000000000004040 stdout@GLIBC_2.2.5 + 0
+
+【改法】主程序也用 -fPIC -pie → 不再复制，改走 GOT 间接
+
+$ gcc -O0 -fPIC -pie -o app_pic main.c -L. -lmathx -Wl,-rpath,'$ORIGIN' -Wl,-z,lazy
+
+$ readelf -rW ./app_pic | grep -E 'g_scale'
+0000000000003fb0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 g_scale + 0
+
+$ objdump -d --no-show-raw-insn --disassemble=main ./app_pic | grep -B1 -A1 g_scale
+    1255:	call   10b0 <printf@plt>
+    125a:	mov    0x2d4f(%rip),%rax        # 3fb0 <g_scale@Base>
+    1261:	mov    (%rax),%eax
+
+$ ./app_pic
+[1] 即将第一次调用 scale()
+    scale(7) = 21
+[2] 第一次调用结束
+[3] set_scale(10) 之后 scale(7) = 70
+[4] g_scale = 10
+
+
+================ 11. 装载过程：库是怎么被找到的（LD_DEBUG=libs） ================
+
+$ LD_DEBUG=libs ./app 2>&1 | grep -E "find library|trying file|mathx" | head -12
+       734:	find library=libmathx.so [0]; searching
+       734:	  trying file=/root/dynelf/glibc-hwcaps/x86-64-v3/libmathx.so
+       734:	  trying file=/root/dynelf/glibc-hwcaps/x86-64-v2/libmathx.so
+       734:	  trying file=/root/dynelf/libmathx.so
+       734:	find library=libc.so.6 [0]; searching
+       734:	  trying file=/root/dynelf/libc.so.6
+       734:	  trying file=/lib/x86_64-linux-gnu/libc.so.6
+       734:	calling init: /root/dynelf/libmathx.so
+       734:	calling fini: /root/dynelf/libmathx.so [0]
+
+
+================ 12. 显式运行时链接：dlopen / dlsym / dlclose（7.7 节） ================
+
+$ ./host
+[dlopen] scale(7) = 21
+[dlopen] set_scale(10) 之后 scale(7) = 70
+
+$ readelf -dW ./host | grep -E 'NEEDED|FLAGS'
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+
+
+================ 完 ================
+
+产物全部在 /root/dynelf

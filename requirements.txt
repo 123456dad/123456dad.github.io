@@ -1,0 +1,3 @@
+mkdocs-material>=9.6,<10
+# 中文分词：Material 的搜索插件依赖它做中文切词，否则只能整串匹配
+jieba

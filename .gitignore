@@ -1,0 +1,18 @@
+# 本地截图预览
+.preview/
+
+# 旧站（Hugo 主题产物）的离线备份
+.legacy-hugo-backup.tgz
+
+# 构建产物
+site/
+.DS_Store
+
+# 本地虚拟环境
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# 生成目录（由 tools/gen_site.py 从笔记源目录重建）
+# docs/ 是否纳入版本库见 README 说明：默认纳入，方便 GitHub Actions 直接构建

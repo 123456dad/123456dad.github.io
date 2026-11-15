@@ -1,0 +1,661 @@
+
+===== 0 environment =====
+Linux 6.6.87.2-microsoft-standard-WSL2
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+ldd (Ubuntu GLIBC 2.39-0ubuntu8.9) 2.39
+64
+lrwxrwxrwx 1 root root 7 Apr 22  2024 /lib -> usr/lib
+/lib64/ld-linux-x86-64.so.2
+
+===== 1.1 build a shared lib with SONAME =====
+lrwxrwxrwx 1 root root    11 Nov  1 21:44 libfoo.so -> libfoo.so.1
+lrwxrwxrwx 1 root root    15 Nov  1 21:44 libfoo.so.1 -> libfoo.so.1.0.0
+-rwxr-xr-x 1 root root 15216 Nov  1 21:44 libfoo.so.1.0.0
+
+Dynamic section at offset 0x2e68 contains 18 entries:
+  Tag        Type                         Name/Value
+ 0x000000000000000e (SONAME)             Library soname: [libfoo.so.1]
+ 0x000000000000000c (INIT)               0x1000
+ 0x000000000000000d (FINI)               0x1124
+ 0x0000000000000019 (INIT_ARRAY)         0x3e58
+ 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)
+ 0x000000000000001a (FINI_ARRAY)         0x3e60
+ 0x000000000000001c (FINI_ARRAYSZ)       8 (bytes)
+ 0x000000006ffffef5 (GNU_HASH)           0x2f0
+ 0x0000000000000005 (STRTAB)             0x3c0
+ 0x0000000000000006 (SYMTAB)             0x318
+ 0x000000000000000a (STRSZ)              113 (bytes)
+ 0x000000000000000b (SYMENT)             24 (bytes)
+ 0x0000000000000003 (PLTGOT)             0x3fe8
+ 0x0000000000000007 (RELA)               0x438
+ 0x0000000000000008 (RELASZ)             168 (bytes)
+ 0x0000000000000009 (RELAENT)            24 (bytes)
+ 0x000000006ffffff9 (RELACOUNT)          3
+ 0x0000000000000000 (NULL)               0x0
+
+===== 1.2 NEEDED records SONAME, not file name =====
+ 0x0000000000000001 (NEEDED)             Shared library: [libfoo.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+tag=libfoo-1.0.0 add=5
+--- removing the visible name (only libfoo.so.1.0.0 kept):
+../so/app: error while loading shared libraries: libfoo.so.1: cannot open shared object file: No such file or directory
+exit=127
+
+===== 1.3 no SONAME -> NEEDED records the file name given at link time =====
+(no SONAME)
+ 0x0000000000000001 (NEEDED)             Shared library: [libbar.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+--- rename the file, the program breaks:
+./app2: error while loading shared libraries: libbar.so: cannot open shared object file: No such file or directory
+exit=127
+
+===== 1.4 ldconfig -n refreshes SONAME links =====
+total 32
+-rwxr-xr-x 1 root root 15184 Nov  1 21:44 libbar.so.2.1.0
+-rwxr-xr-x 1 root root 15216 Nov  1 21:44 libfoo.so.1.0.0
+--- after ldconfig -n .:
+total 32
+-rwxr-xr-x 1 root root 15184 Nov  1 21:44 libbar.so.2.1.0
+lrwxrwxrwx 1 root root    15 Nov  1 21:44 libfoo.so.1 -> libfoo.so.1.0.0
+-rwxr-xr-x 1 root root 15216 Nov  1 21:44 libfoo.so.1.0.0
+
+===== 2.1 ld.so.cache =====
+/etc/ld.so.cache: data
+-rw-r--r-- 1 root root 20475 Nov  1 21:43 /etc/ld.so.cache
+00000000: 676c 6962 632d 6c64 2e73 6f2e 6361 6368  glibc-ld.so.cach
+00000010: 6531 2e31 4801 0000 ad30 0000 0200 0000  e1.1H....0......
+00000020: a04f 0000 0000 0000 0000 0000 0000 0000  .O..............
+330
+	libstdc++.so.6 (libc6,x86-64) => /lib/x86_64-linux-gnu/libstdc++.so.6
+	libm.so.6 (libc6,x86-64) => /lib/x86_64-linux-gnu/libm.so.6
+	libc.so.6 (libc6,x86-64) => /lib/x86_64-linux-gnu/libc.so.6
+fakeroot-x86_64-linux-gnu.conf
+ld.wsl.conf
+libc.conf
+x86_64-linux-gnu.conf
+include /etc/ld.so.conf.d/*.conf
+
+
+===== 2.2 version script =====
+
+Version symbols section '.gnu.version' contains 7 entries:
+ Addr: 0x000000000000042e  Offset: 0x0000042e  Link: 4 (.dynsym)
+  000:   0 (*local*)       1 (*global*)      1 (*global*)      1 (*global*)   
+  004:   1 (*global*)      2 (VERS_1.2)      2 (VERS_1.2)   
+
+Version definition section '.gnu.version_d' contains 2 entries:
+ Addr: 0x0000000000000440  Offset: 0x00000440  Link: 5 (.dynstr)
+  000000: Rev: 1  Flags: BASE  Index: 1  Cnt: 1  Name: libver.so.1
+  0x001c: Rev: 1  Flags: none  Index: 2  Cnt: 1  Name: VERS_1.2
+--- dynsym (note @VERS_1.2 and the hidden helper):
+
+Symbol table '.dynsym' contains 7 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
+     1: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __cxa_finalize
+     2: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_registerTMCloneTable
+     3: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_deregisterTMCloneTable
+     4: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __gmon_start__
+     5: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  ABS VERS_1.2
+     6: 00000000000010f9    15 FUNC    GLOBAL DEFAULT   12 foo@@VERS_1.2
+--- main's version needs (.gnu.version_r):
+
+Version symbols section '.gnu.version' contains 8 entries:
+ Addr: 0x0000000000000540  Offset: 0x00000540  Link: 6 (.dynsym)
+  000:   0 (*local*)       2 (GLIBC_2.34)    1 (*global*)      3 (VERS_1.2)   
+  004:   4 (GLIBC_2.2.5)   1 (*global*)      1 (*global*)      4 (GLIBC_2.2.5)
+
+Version needs section '.gnu.version_r' contains 2 entries:
+ Addr: 0x0000000000000550  Offset: 0x00000550  Link: 7 (.dynstr)
+  000000: Version: 1  File: libver.so.1  Cnt: 1
+  0x0010:   Name: VERS_1.2  Flags: none  Version: 3
+  0x0020: Version: 1  File: libc.so.6  Cnt: 2
+  0x0030:   Name: GLIBC_2.2.5  Flags: none  Version: 4
+  0x0040:   Name: GLIBC_2.34  Flags: none  Version: 2
+foo=41
+
+===== 2.3 an older lib (only VERS_1.1) -> version not found =====
+Version definition section '.gnu.version_d' contains 2 entries:
+ Addr: 0x0000000000000440  Offset: 0x00000440  Link: 5 (.dynstr)
+  000000: Rev: 1  Flags: BASE  Index: 1  Cnt: 1  Name: libver.so.1
+  0x001c: Rev: 1  Flags: none  Index: 2  Cnt: 1  Name: VERS_1.1
+../main: ./libver.so.1: version `VERS_1.2' not found (required by ../main)
+exit=1
+      3648:	checking for version `VERS_1.2' in file ./libver.so.1 [0] required by file ../main [0]
+      3648:	./libver.so.1: error: version lookup error: version `VERS_1.2' not found (required by ../main) (continued)
+../main: ./libver.so.1: version `VERS_1.2' not found (required by ../main)
+      3648:	checking for version `GLIBC_2.2.5' in file /lib/x86_64-linux-gnu/libc.so.6 [0] required by file ../main [0]
+      3648:	checking for version `GLIBC_2.34' in file /lib/x86_64-linux-gnu/libc.so.6 [0] required by file ../main [0]
+      3648:	checking for version `GLIBC_2.2.5' in file /lib64/ld-linux-x86-64.so.2 [0] required by file /lib/x86_64-linux-gnu/libc.so.6 [0]
+
+===== 3 .symver: one name, two implementations in one .so =====
+
+Version symbols section '.gnu.version' contains 10 entries:
+ Addr: 0x00000000000004b0  Offset: 0x000004b0  Link: 4 (.dynsym)
+  000:   0 (*local*)       1 (*global*)      4 (GLIBC_2.2.5)   1 (*global*)   
+  004:   1 (*global*)      4 (GLIBC_2.2.5)   3 (VERS_1.2)      3 (VERS_1.2)   
+  008:   2h(VERS_1.1)      2 (VERS_1.1)   
+
+Version definition section '.gnu.version_d' contains 3 entries:
+ Addr: 0x00000000000004c8  Offset: 0x000004c8  Link: 5 (.dynstr)
+  000000: Rev: 1  Flags: BASE  Index: 1  Cnt: 1  Name: libsv.so.1
+  0x001c: Rev: 1  Flags: none  Index: 2  Cnt: 1  Name: VERS_1.1
+  0x0038: Rev: 1  Flags: none  Index: 3  Cnt: 2  Name: VERS_1.2
+  0x0054: Parent 1: VERS_1.1
+
+Version needs section '.gnu.version_r' contains 1 entry:
+ Addr: 0x0000000000000528  Offset: 0x00000528  Link: 5 (.dynstr)
+  000000: Version: 1  File: libc.so.6  Cnt: 1
+  0x0010:   Name: GLIBC_2.2.5  Flags: none  Version: 4
+000000000000114b T myprint@@VERS_1.2
+0000000000001119 T myprint@VERS_1.1
+--- use_default NEEDED versions:
+Version needs section '.gnu.version_r' contains 2 entries:
+ Addr: 0x0000000000000538  Offset: 0x00000538  Link: 7 (.dynstr)
+  000000: Version: 1  File: libsv.so.1  Cnt: 1
+  0x0010:   Name: VERS_1.2  Flags: none  Version: 3
+--- use_old NEEDED versions:
+Version needs section '.gnu.version_r' contains 2 entries:
+ Addr: 0x0000000000000538  Offset: 0x00000538  Link: 7 (.dynstr)
+  000000: Version: 1  File: libsv.so.1  Cnt: 1
+  0x0010:   Name: VERS_1.1  Flags: none  Version: 3
+[v1.2 impl] linked against the default @@
+[v1.1 impl] pinned to VERS_1.1
+
+===== 4 search order: RPATH / LD_LIBRARY_PATH / RUNPATH / cache =====
+--- tags:
+ 0x000000000000000f (RPATH)              Library rpath: [/root/ch8lab/order/rp]
+ 0x000000000000001d (RUNPATH)            Library runpath: [/root/ch8lab/order/up]
+--- A) app_rpath alone:
+loaded from: rp
+--- B) app_runpath alone:
+loaded from: up
+--- C) app_rpath + LD_LIBRARY_PATH=lp (RPATH wins):
+loaded from: rp
+--- D) app_runpath + LD_LIBRARY_PATH=lp (LD_LIBRARY_PATH wins):
+loaded from: lp
+--- E) LD_DEBUG=libs, first 6 search lines:
+      3734:	find library=liborder.so.1 [0]; searching
+      3734:	 search path=/root/ch8lab/order/lp/glibc-hwcaps/x86-64-v3:/root/ch8lab/order/lp/glibc-hwcaps/x86-64-v2:/root/ch8lab/order/lp		(LD_LIBRARY_PATH)
+      3734:	  trying file=/root/ch8lab/order/lp/glibc-hwcaps/x86-64-v3/liborder.so.1
+      3734:	  trying file=/root/ch8lab/order/lp/glibc-hwcaps/x86-64-v2/liborder.so.1
+      3734:	  trying file=/root/ch8lab/order/lp/liborder.so.1
+      3734:	
+      3734:	find library=libc.so.6 [0]; searching
+      3734:	 search path=/root/ch8lab/order/lp		(LD_LIBRARY_PATH)
+      3734:	  trying file=/root/ch8lab/order/lp/libc.so.6
+      3734:	 search path=/root/ch8lab/order/up/glibc-hwcaps/x86-64-v3:/root/ch8lab/order/up/glibc-hwcaps/x86-64-v2:/root/ch8lab/order/up		(RUNPATH from file ./app_runpath)
+      3734:	  trying file=/root/ch8lab/order/up/glibc-hwcaps/x86-64-v3/libc.so.6
+      3734:	  trying file=/root/ch8lab/order/up/glibc-hwcaps/x86-64-v2/libc.so.6
+--- F) plain binary, no rpath: library only in sys/, reached through ld.so.cache
+./app_plain: error while loading shared libraries: liborder.so.1: cannot open shared object file: No such file or directory
+exit=127 (expected failure)
+	liborder.so.1 (libc6,x86-64) => /root/ch8lab/order/sys/liborder.so.1
+	liborder.so (libc6,x86-64) => /root/ch8lab/order/sys/liborder.so
+loaded from: sys
+./app_plain: error while loading shared libraries: liborder.so.1: cannot open shared object file: No such file or directory
+exit=127 (cache entry gone)
+
+===== 5 LD_PRELOAD =====
+--- normal:
+hello from libc puts
+--- LD_PRELOAD:
+[hooked] hello from libc puts
+--- who won the binding:
+      3765:	binding file ./hello [0] to ./hook.so [0]: normal symbol `puts' [GLIBC_2.2.5]
+hello from libc puts
+--- LD_PRELOAD of a criticial lib missing is fatal:
+ERROR: ld.so: object './nope.so' from LD_PRELOAD cannot be preloaded (cannot open shared object file): ignored.
+hello from libc puts
+exit=0
+
+===== 6 constructors / destructors =====
+--- .init_array of the lib:
+
+Hex dump of section '.init_array':
+  0x00003dc8 33110000 00000000 19110000 00000000 3...............
+  0x00003dd8 10110000 00000000                   ........
+
+--- run:
+  [lib] ctor(101)
+  [lib] ctor(200)
+  [main] ctor (no priority = 65535)
+  [main] main() lib_value=7
+  [main] dtor
+  [lib] dtor(200)
+  [lib] dtor(101)
+
+===== 6.2 dlopen / dlclose =====
+before dlopen
+  [lib] ctor(101)
+  [lib] ctor(200)
+after dlopen (ctor already ran)
+dlsym lib_value = 7
+  [lib] dtor(200)
+  [lib] dtor(101)
+after dlclose (dtor already ran)
+
+===== 7 shared library scripts (GROUP) =====
+GROUP ( /lib/x86_64-linux-gnu/libm.so.6 /lib/x86_64-linux-gnu/libc.so.6 )
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000000e (SONAME)             Library soname: [libcombo.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+cos(0)=1.000
+	linux-vdso.so.1 (0x00007fff0ff34000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007e387d400000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007e387d770000)
+
+===== 8 strip and size =====
+original: 15216
+strip -g (debug only): 15104
+strip -all: 14088
+--- sections left after --strip-all:
+  [ 4] .dynsym           DYNSYM          0000000000000318 000318 0000a8 18   A  5   1  8
+--- dynsym survives, so the lib still links and loads:
+     5: 00000000000010f9    17 FUNC    GLOBAL DEFAULT   10 foo_tag
+     6: 000000000000110a    24 FUNC    GLOBAL DEFAULT   10 foo_add
+tag=libfoo-1.0.0 add=5
+
+===== 9 undefined symbols and visibility =====
+default build: exit=0
+-rwxr-xr-x 1 root root 15296 Nov  1 21:44 lazy.so
+/usr/bin/ld: /tmp/cc80oH31.o: in function `wrapper':
+lazy.c:(.text+0x9): undefined reference to `not_there'
+collect2: error: ld returned 1 exit status
+with -z defs: exit=0
+--- -fvisibility=hidden dynsym:
+     5: 00000000000010f9    15 FUNC    GLOBAL DEFAULT   10 pub_api
+--- default dynsym:
+     5: 0000000000001117    15 FUNC    GLOBAL DEFAULT   10 another_internal
+     6: 00000000000010f9    15 FUNC    GLOBAL DEFAULT   10 pub_api
+
+===== 10 ldd / readelf interpreter =====
+  INTERP         0x000318 0x0000000000000318 0x0000000000000318 0x00001c 0x00001c R   0x1
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+	linux-vdso.so.1 (0x00007ffdcba65000)
+	libfoo.so.1 => not found
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000700aafa00000)
+	/lib64/ld-linux-x86-64.so.2 (0x0000700aafd78000)
+
+ALL DONE
+
+===== B0 libc.so is itself a linker script (GROUP) =====
+-rw-r--r-- 1 root root 283 Sep  3 22:15 /usr/lib/x86_64-linux-gnu/libc.so
+-rw-r--r-- 1 root root 140 Sep  3 22:15 /usr/lib/x86_64-linux-gnu/libm.so
+/* GNU ld script
+   Use the shared library, but some functions are only in
+   the static library, so try that secondarily.  */
+OUTPUT_FORMAT(elf64-x86-64)
+GROUP ( /lib/x86_64-linux-gnu/libc.so.6 /usr/lib/x86_64-linux-gnu/libc_nonshared.a  AS_NEEDED ( /lib64/ld-linux-x86-64.so.2 ) )
+---
+/* GNU ld script
+*/
+OUTPUT_FORMAT(elf64-x86-64)
+GROUP ( /lib/x86_64-linux-gnu/libm.so.6  AS_NEEDED ( /lib/x86_64-linux-gnu/libmvec.so.1 ) )
+
+===== B1 no-SONAME: NEEDED = the name on the command line =====
+--- link with -lbar (through symlink libbar.so):
+ 0x0000000000000001 (NEEDED)             Shared library: [libbar.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+--- link with an explicit path ./libbar.so.2.1.0:
+ 0x0000000000000001 (NEEDED)             Shared library: [./libbar.so.2.1.0]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+tag=libbar-2.1.0
+exit=0
+
+===== B2 ABI break by changing the signature (C has no overloading) =====
+--- against v1:
+compute(21) = 42  (expect 42)
+--- same SONAME, new ABI, old binary NOT recompiled:
+compute(21) = 940552226  (expect 42)
+exit=0
+
+===== B3 GROUP script, done right (runtime arg + --no-as-needed) =====
+/usr/bin/ld: /tmp/cc9PDuL8.o: undefined reference to symbol 'cos@@GLIBC_2.2.5'
+/usr/bin/ld: /lib/x86_64-linux-gnu/libm.so.6: error adding symbols: DSO missing from command line
+collect2: error: ld returned 1 exit status
+readelf: Error: 'app': No such file
+elf_so_org.sh: line 416: ./app: No such file or directory
+--- ldd:
+ldd: ./app: No such file or directory
+--- objdump -p NEEDED of libcombo.so.1.0.0:
+  NEEDED               libm.so.6
+  NEEDED               libc.so.6
+
+===== B4 real-world symbol versioning in glibc =====
+ 0x000000000000000e (SONAME)             Library soname: [libc.so.6]
+0000000000137bf0 g    DF .text	00000000000000c6  GLIBC_2.3.4 __printf_chk
+0000000000060100 g    DF .text	00000000000000cc  GLIBC_2.2.5 printf
+--- memcpy has TWO versions:
+00000000000ba970 T memcpy@GLIBC_2.2.5
+00000000000b1820 i memcpy@@GLIBC_2.14
+--- how many version strings does libc define:
+43
+
+===== B5 strip on a real-sized library =====
+all.so     952616
+g.so       952616
+orig.so    952616
+--- which sections survived --strip-all:
+.gnu_debuglink
+(run libm as a program: exit=127)
+
+===== B6 LD_DEBUG=files, modern one-liner sample =====
+      3949:	
+      3949:	file=libfoo.so.1 [0];  needed by ./app [0]
+      3949:	file=libfoo.so.1 [0];  generating link map
+      3949:	  dynamic: 0x00007adf3171be68  base: 0x00007adf31718000   size: 0x0000000000004010
+      3949:	    entry: 0x00007adf31718000  phdr: 0x00007adf31718040  phnum:                 11
+      3949:	
+      3949:	
+      3949:	file=libc.so.6 [0];  needed by ./app [0]
+      3949:	file=libc.so.6 [0];  generating link map
+      3949:	  dynamic: 0x00007adf31603940  base: 0x00007adf31400000   size: 0x0000000000212d90
+      3949:	    entry: 0x00007adf3142a390  phdr: 0x00007adf31400040  phnum:                 14
+      3949:	
+      3949:	
+      3949:	calling init: /lib64/ld-linux-x86-64.so.2
+
+===== B7 $ORIGIN in rpath =====
+/usr/bin/ld: cannot find -lorder: No such file or directory
+collect2: error: ld returned 1 exit status
+readelf: Error: 'app_origin': No such file
+--- run from a different cwd:
+elf_so_org.sh: line 448: /root/ch8lab/order/app_origin: No such file or directory
+
+===== B8 -z defs / --no-undefined exit codes =====
+-z defs exit=1
+default exit=0
+--- does the permissive lib load at runtime?
+/usr/bin/ld: cannot find -llazy3: No such file or directory
+collect2: error: ld returned 1 exit status
+--- linking against it already fails (undefined at link time):
+/usr/bin/ld: ./lazy3.so: undefined reference to `not_there'
+collect2: error: ld returned 1 exit status
+exit=0
+
+===== B9 dlopen does NOT need the lib at link time, but symbol must exist =====
+  [lib] ctor(101)
+  [lib] ctor(200)
+RTLD_NOW  h=0x5c4d7097f2c0
+dlsym(no_such_symbol) = (nil), dlerror: ./libctor.so.1: undefined symbol: no_such_symbol
+dlopen again returns the same handle? 1
+  [lib] dtor(200)
+  [lib] dtor(101)
+
+ALL DONE 2
+
+===== C1 who searches LD_LIBRARY_PATH at LINK time? =====
+--- gcc without -L, LD_LIBRARY_PATH set:
+exit=1
+--- gcc without -L, LIBRARY_PATH set:
+exit=0
+--- ld directly, LD_LIBRARY_PATH set:
+--- ld -lfoo with LD_LIBRARY_PATH only:
+ld: cannot find -lfoo: No such file or directory
+exit=0
+--- ld -lfoo with -L.:
+exit=0
+
+===== C2 GROUP library + --copy-dt-needed-entries =====
+--- modern default (no copy-dt-needed-entries):
+/usr/bin/ld: /tmp/ccZhp5ys.o: in function `main':
+app.c:(.text+0x48): undefined reference to `cos'
+collect2: error: ld returned 1 exit status
+--- with the legacy switch:
+ 0x0000000000000001 (NEEDED)             Shared library: [libcombo.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+cos(0.5) = 0.877583
+--- and the honest way (list both):
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+cos(0.5) = 0.877583
+
+===== C3 a big unstripped library, real strip ratio =====
+all.so     137208
+big.so     337704
+g.so       175504
+--- strip --strip-all removed only these:
+.debug_aranges .debug_info .debug_abbrev .debug_line .debug_str .debug_line_str .debug_loclists .symtab 
+(empty = gone)
+--- build-id still there:
+  GNU                  0x00000014	NT_GNU_BUILD_ID (unique build ID bitstring)
+    Build ID: d8495e8b30facdc5beae68166bf5e79a3f855d52
+--- modern practice: split debug info out and link it back
+big.debug      203264
+big_split.so   175600
+  [26] .gnu_debuglink    PROGBITS        0000000000000000 021040 000010 00      0   0  4
+
+===== C4 $ORIGIN rpath =====
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN/rp]
+--- run with an absolute-ish rpath from another cwd (expect failure):
+./app_origin_test: error while loading shared libraries: liborder.so.1: cannot open shared object file: No such file or directory
+exit=127
+--- run from a dir that has rp/ next to it (expect success):
+loaded from: rp
+exit=0
+
+===== C5 lazy lib naming =====
+/usr/bin/ld: ./liblazy3.so: undefined reference to `not_there'
+collect2: error: ld returned 1 exit status
+--- with -Wl,--allow-shlib-undefined (default for exe is to check):
+ 0x0000000000000001 (NEEDED)             Shared library: [liblazy3.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+./drv: symbol lookup error: ./liblazy3.so: undefined symbol: not_there
+exit=127
+
+===== C6 SONAME mismatch: link against a .so whose SONAME differs =====
+ 0x0000000000000001 (NEEDED)             Shared library: [libweird.so.9]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+--- the file on disk is libfunny.so.1.0.0 but NEEDED says libweird.so.9:
+./m: error while loading shared libraries: libweird.so.9: cannot open shared object file: No such file or directory
+exit=127
+5
+exit=0
+
+ALL DONE 3
+
+===== D1 $ORIGIN, correctly set up =====
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN/rp]
+--- cwd=/tmp/o1:
+loaded from: rp
+exit=0
+--- move the whole tree elsewhere, still works (rpath is relative to the exe):
+loaded from: rp
+exit=0
+--- LD_LIBRARY_PATH also understands $ORIGIN:
+loaded from: rp
+exit=0
+
+===== D2 -export-dynamic / --export-dynamic for reverse references from a plugin =====
+--- without --export-dynamic:
+dlopen failed: ./plugin.so: undefined symbol: host_value
+exit=1
+--- with --export-dynamic:
+plugin_entry() = 84
+exit=0
+--- is .dynsym bigger with it?
+dynsym entries (plain / export-dynamic):
+10
+20
+    12: 00000000000011a9    24 FUNC    GLOBAL DEFAULT   16 host_add
+    19: 0000000000004010     4 OBJECT  GLOBAL DEFAULT   25 host_value
+
+===== D3 -static / -Bstatic: which -lc gets picked =====
+s_dyn         15960
+s_static     785376
+s_dyn:    ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=e8500423131f1d0efd6e06d4f0198c53c4463e0f, for GNU/Linux 3.2.0, not stripped
+s_static: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically linked, BuildID[sha1]=f10763a5049f760f7068a5d19bef43561c110744, for GNU/Linux 3.2.0, not stripped
+--- dynamic one has .interp / .dynamic, static one does not:
+3
+0
+4
+--- ld -Bstatic -lc against the shared-only world:
+ld: cannot find s.o: No such file or directory
+
+===== D4 SONAME + version script together (typical production recipe) =====
+ 0x000000000000000e (SONAME)             Library soname: [libx.so.1]
+0000000000000000 A LIBX_1.0
+                 w _ITM_deregisterTMCloneTable
+                 w _ITM_registerTMCloneTable
+                 w __cxa_finalize
+                 w __gmon_start__
+--- static helper leaked?
+0
+
+ALL DONE 4
+
+===== E1 version script alone vs -fvisibility=hidden alone =====
+--- (a) version script only:
+0000000000001118 T api_close@@LIBX_1.0
+00000000000010f9 T api_open@@LIBX_1.0
+--- (b) -fvisibility=hidden only:
+(nothing exported)
+--- (c) both, API marked default in the header:
+0000000000001118 T api_close@@LIBX_1.0
+00000000000010f9 T api_open@@LIBX_1.0
+--- (d) both, but the version script has no 'local: *':
+0000000000001118 T api_close
+00000000000010f9 T api_open@@LIBX_1.0
+--- (d) proof: api_close was LOCAL in .symtab, but exported as GLOBAL DEFAULT in .dynsym:
+     7: 0000000000001118    31 FUNC    GLOBAL DEFAULT   12 api_close
+    22: 0000000000001118    31 FUNC    GLOBAL DEFAULT   12 api_close
+     7: 0000000000001118    31 FUNC    GLOBAL DEFAULT   12 api_close
+
+===== E4 readelf -d of a .so: no BIND_NOW; the default exe has it =====
+--- libfoo.so.1.0.0 (shared, lazy):
+(no FLAGS entry -> lazy binding)
+--- app (default executable, gcc appends -z now):
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+
+===== F1 why did api_close show up in case (d)? =====
+
+Symbol table '.dynsym' contains 8 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
+     1: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __cxa_finalize
+     2: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_registerTMCloneTable
+     3: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND _ITM_deregisterTMCloneTable
+     4: 0000000000000000     0 NOTYPE  WEAK   DEFAULT  UND __gmon_start__
+     5: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  ABS LIBX_1.0
+     6: 00000000000010f9    31 FUNC    GLOBAL DEFAULT   12 api_open@@LIBX_1.0
+     7: 0000000000001118    31 FUNC    GLOBAL DEFAULT   12 api_close
+--- sections: is api_close in .text but hidden?
+     6: 00000000000010f9    31 FUNC    GLOBAL DEFAULT   12 api_open@@LIBX_1.0
+     7: 0000000000001118    31 FUNC    GLOBAL DEFAULT   12 api_close
+    22: 0000000000001118    31 FUNC    GLOBAL DEFAULT   12 api_close
+    26: 00000000000010f9    31 FUNC    GLOBAL DEFAULT   12 api_open
+--- and in case (b), the hidden build:
+    14: 0000000000001118    31 FUNC    LOCAL  DEFAULT   10 api_close
+    22: 00000000000010f9    31 FUNC    LOCAL  DEFAULT   10 api_open
+
+===== F2 -Bstatic vs -Bdynamic with our own libs =====
+ 0x0000000000000001 (NEEDED)             Shared library: [libpick.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+app_dyn size: 15992
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+app_st size: 16024
+./app_dyn: error while loading shared libraries: libpick.so.1: cannot open shared object file: No such file or directory
+which() = 111
+--- which() now lives in the exe:
+0000000000001173 T which
+
+===== F3 hand-written static link =====
+size: 785296
+hi
+s_hand: ELF 64-bit LSB executable, x86-64, version 1 (GNU/Linux), statically lin
+
+===== F4 the whole gcc -shared recipe, one command at a time =====
+1) gcc -c -fPIC f.c -o f.o
+2) ld -shared -soname libf.so.1 -o libf.so.1.0.0 f.o
+ 0x000000000000000e (SONAME)             Library soname: [libf.so.1]
+--- compare with gcc -shared -fPIC (which also links libc and crt files):
+ 0x000000000000000e (SONAME)             Library soname: [libf.so.1]
+libf.so.1.0.0       13416
+libf2.so.1.0.0      15096
+
+ALL DONE 6
+
+===== G1 libc / ld.so: file name vs SONAME =====
+-rwxr-xr-x 1 root root 2129424 Sep  3 22:15 /lib/x86_64-linux-gnu/libc.so.6
+-rw-r--r-- 1 root root  952616 Sep  3 22:15 /lib/x86_64-linux-gnu/libm.so.6
+ 0x000000000000000e (SONAME)             Library soname: [libc.so.6]
+lrwxrwxrwx 1 root root 44 Sep  3 22:15 /lib64/ld-linux-x86-64.so.2 -> ../lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+ 0x000000000000000e (SONAME)             Library soname: [ld-linux-x86-64.so.2]
+
+===== G2 ld.so.cache real layout =====
+00000000: 676c 6962 632d 6c64 2e73 6f2e 6361 6368  glibc-ld.so.cach
+00000010: 6531 2e31 4801 0000 ad30 0000 0200 0000  e1.1H....0......
+00000020: a04f 0000 0000 0000 0000 0000 0000 0000  .O..............
+00000030: 0303 0000 bd3e 0000 a73e 0000 0000 0000  .....>...>......
+magic        : glibc-ld.so.cache1.1 (20 bytes)
+nlibs        : 328
+len_strings  : 12461
+flags        : 2
+ext_offset   : 20384
+file size    : 20475
+header+entries+strings = 20381 (ext_offset=20384)
+  entry0  key=libzstd.so.1                 value=/lib/x86_64-linux-gnu/libzstd.so.1                   hwcap=0000000000000000
+  entry1  key=libz.so.1                    value=/lib/x86_64-linux-gnu/libz.so.1                      hwcap=0000000000000000
+  entry2  key=libz.so                      value=/lib/x86_64-linux-gnu/libz.so                        hwcap=0000000000000000
+
+===== G3 ldd vs ld.so --list vs --verify =====
+	linux-vdso.so.1 (0x00007fff3f1ec000)
+	libfoo.so.1 => ./libfoo.so.1 (0x0000716f4e33d000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000716f4e000000)
+	/lib64/ld-linux-x86-64.so.2 (0x0000716f4e349000)
+---
+	linux-vdso.so.1 (0x00007ffe6b17f000)
+	libfoo.so.1 => ./libfoo.so.1 (0x00007bdc8d6c6000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007bdc8d400000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007bdc8d6d2000)
+---
+verify exit=0
+
+===== G4 objdump -p of a .so: SONAME/NEEDED/relocs =====
+Dynamic Section:
+  SONAME               libfoo.so.1
+  INIT                 0x0000000000001000
+  FINI                 0x0000000000001124
+  INIT_ARRAY           0x0000000000003e58
+  INIT_ARRAYSZ         0x0000000000000008
+  FINI_ARRAY           0x0000000000003e60
+  FINI_ARRAYSZ         0x0000000000000008
+  GNU_HASH             0x00000000000002f0
+  STRTAB               0x00000000000003c0
+  SYMTAB               0x0000000000000318
+  STRSZ                0x0000000000000071
+  LOAD           0x000000 0x0000000000000000 0x0000000000000000 0x0004e0 0x0004e0 R   0x1000
+  LOAD           0x001000 0x0000000000001000 0x0000000000001000 0x000131 0x000131 R E 0x1000
+  LOAD           0x002000 0x0000000000002000 0x0000000000002000 0x0000dc 0x0000dc R   0x1000
+  LOAD           0x002e58 0x0000000000003e58 0x0000000000003e58 0x0001b0 0x0001b8 RW  0x1000
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x10
+  GNU_RELRO      0x002e58 0x0000000000003e58 0x0000000000003e58 0x0001a8 0x0001a8 R   0x1
+
+===== G5 export-dynamic variants =====
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+29
+24
+
+ALL DONE 7
+00000000000e3430 T _ZGTtNSt11logic_errorC1ERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE@@GLIBCXX_3.4.22
+00000000000e3430 T _ZGTtNSt11logic_errorC2ERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE@@GLIBCXX_3.4.22
+00000000000e3d70 T _ZGTtNSt11range_errorC1ERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE@@GLIBCXX_3.4.22
+---
+0000000000105350 W _ZNSsC1Ev@@GLIBCXX_3.4
+--- GLIBCXX version nodes:
+34
+--- newest nodes:
+  0x0470: Rev: 1  Flags: none  Index: 33  Cnt: 2  Name: GLIBCXX_3.4.31
+  0x0494: Rev: 1  Flags: none  Index: 34  Cnt: 2  Name: GLIBCXX_3.4.32
+  0x04b8: Rev: 1  Flags: none  Index: 35  Cnt: 2  Name: GLIBCXX_3.4.33
+--- SONAME:
+ 0x000000000000000e (SONAME)             Library soname: [libstdc++.so.6]

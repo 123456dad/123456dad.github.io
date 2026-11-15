@@ -1,0 +1,505 @@
+
+==================================================================
+## 0. 环境
+==================================================================
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+6.6.87.2-microsoft-standard-WSL2
+
+==================================================================
+## 1. 五个节在文件里的样子（地址 大小 权限）
+==================================================================
+--- liblazy.so.1.0
+[ 9] .rela.plt         RELA            0000000000000620 000620 000048 18  AI  4  23  8
+[11] .plt              PROGBITS        0000000000001020 001020 000040 10  AX  0   0 16
+[12] .plt.got          PROGBITS        0000000000001060 001060 000010 10  AX  0   0 16
+[13] .plt.sec          PROGBITS        0000000000001070 001070 000030 10  AX  0   0 16
+[22] .got              PROGBITS        0000000000003fb8 002fb8 000030 08  WA  0   0  8
+[23] .got.plt          PROGBITS        0000000000003fe8 002fe8 000030 08  WA  0   0  8
+--- libnow.so.1.0
+[ 9] .rela.plt         RELA            0000000000000620 000620 000048 18  AI  4  22  8
+[11] .plt              PROGBITS        0000000000001020 001020 000040 10  AX  0   0 16
+[12] .plt.got          PROGBITS        0000000000001060 001060 000010 10  AX  0   0 16
+[13] .plt.sec          PROGBITS        0000000000001070 001070 000030 10  AX  0   0 16
+[22] .got              PROGBITS        0000000000003fa0 002fa0 000060 08  WA  0   0  8
+--- probe_lazy
+[11] .rela.plt         RELA            00000000000006b0 0006b0 000060 18  AI  6  25  8
+[13] .plt              PROGBITS        0000000000001020 001020 000050 10  AX  0   0 16
+[14] .plt.got          PROGBITS        0000000000001070 001070 000010 10  AX  0   0 16
+[15] .plt.sec          PROGBITS        0000000000001080 001080 000040 10  AX  0   0 16
+[24] .got              PROGBITS        0000000000003fc0 002fc0 000028 08  WA  0   0  8
+[25] .got.plt          PROGBITS        0000000000003fe8 002fe8 000038 08  WA  0   0  8
+--- probe_now
+[11] .rela.plt         RELA            00000000000006b0 0006b0 000060 18  AI  6  24  8
+[13] .plt              PROGBITS        0000000000001020 001020 000050 10  AX  0   0 16
+[14] .plt.got          PROGBITS        0000000000001070 001070 000010 10  AX  0   0 16
+[15] .plt.sec          PROGBITS        0000000000001080 001080 000040 10  AX  0   0 16
+[24] .got              PROGBITS        0000000000003fa0 002fa0 000060 08  WA  0   0  8
+
+==================================================================
+## 1b. 每个构建产物的绑定标记与重定位
+==================================================================
+--- liblazy.so.1.0
+  (无 FLAGS / BIND_NOW 标记)
+  relocs:
+0000000000003fb8  0000000800000006 R_X86_64_GLOB_DAT      0000000000001187 lib_self_base + 0
+0000000000003fc0  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fc8  0000000500000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003fd0  0000000600000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003fd8  0000000700000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+0000000000003fe0  0000000900000006 R_X86_64_GLOB_DAT      0000000000004020 libdata + 0
+0000000000004000  0000000200000007 R_X86_64_JUMP_SLOT     0000000000000000 puts@GLIBC_2.2.5 + 0
+0000000000004008  0000000300000007 R_X86_64_JUMP_SLOT     0000000000000000 __stack_chk_fail@GLIBC_2.4 + 0
+0000000000004010  0000000400000007 R_X86_64_JUMP_SLOT     0000000000000000 dladdr@GLIBC_2.34 + 0
+--- libnow.so.1.0
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW
+  relocs:
+0000000000003fd0  0000000800000006 R_X86_64_GLOB_DAT      0000000000001187 lib_self_base + 0
+0000000000003fd8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fe0  0000000500000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003fe8  0000000600000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003ff0  0000000700000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+0000000000003ff8  0000000900000006 R_X86_64_GLOB_DAT      0000000000004008 libdata + 0
+0000000000003fb8  0000000200000007 R_X86_64_JUMP_SLOT     0000000000000000 puts@GLIBC_2.2.5 + 0
+0000000000003fc0  0000000300000007 R_X86_64_JUMP_SLOT     0000000000000000 __stack_chk_fail@GLIBC_2.4 + 0
+0000000000003fc8  0000000400000007 R_X86_64_JUMP_SLOT     0000000000000000 dladdr@GLIBC_2.34 + 0
+--- probe_lazy
+ 0x000000006ffffffb (FLAGS_1)            Flags: PIE
+  relocs:
+0000000000003fc0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000003fc8  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fd0  0000000600000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003fd8  0000000800000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003fe0  0000000900000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+0000000000004000  0000000100000007 R_X86_64_JUMP_SLOT     0000000000000000 lib_self_base + 0
+0000000000004008  0000000400000007 R_X86_64_JUMP_SLOT     0000000000000000 __stack_chk_fail@GLIBC_2.4 + 0
+0000000000004010  0000000500000007 R_X86_64_JUMP_SLOT     0000000000000000 dladdr@GLIBC_2.34 + 0
+0000000000004018  0000000700000007 R_X86_64_JUMP_SLOT     0000000000000000 libfn + 0
+--- probe_now
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+  relocs:
+0000000000003fd8  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000003fe0  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fe8  0000000600000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003ff0  0000000800000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003ff8  0000000900000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+0000000000003fb8  0000000100000007 R_X86_64_JUMP_SLOT     0000000000000000 lib_self_base + 0
+0000000000003fc0  0000000400000007 R_X86_64_JUMP_SLOT     0000000000000000 __stack_chk_fail@GLIBC_2.4 + 0
+0000000000003fc8  0000000500000007 R_X86_64_JUMP_SLOT     0000000000000000 dladdr@GLIBC_2.34 + 0
+0000000000003fd0  0000000700000007 R_X86_64_JUMP_SLOT     0000000000000000 libfn + 0
+
+==================================================================
+## 2. 懒绑定现场：probe_lazy 的三个 PLT 节
+==================================================================
+Disassembly of section .plt:
+
+0000000000001020 <.plt>:
+    1020:	ff 35 ca 2f 00 00    	push   0x2fca(%rip)        # 3ff0 <_GLOBAL_OFFSET_TABLE_+0x8>
+    1026:	ff 25 cc 2f 00 00    	jmp    *0x2fcc(%rip)        # 3ff8 <_GLOBAL_OFFSET_TABLE_+0x10>
+    102c:	0f 1f 40 00          	nopl   0x0(%rax)
+    1030:	f3 0f 1e fa          	endbr64
+    1034:	68 00 00 00 00       	push   $0x0
+    1039:	e9 e2 ff ff ff       	jmp    1020 <_init+0x20>
+    103e:	66 90                	xchg   %ax,%ax
+    1040:	f3 0f 1e fa          	endbr64
+    1044:	68 01 00 00 00       	push   $0x1
+    1049:	e9 d2 ff ff ff       	jmp    1020 <_init+0x20>
+    104e:	66 90                	xchg   %ax,%ax
+    1050:	f3 0f 1e fa          	endbr64
+    1054:	68 02 00 00 00       	push   $0x2
+    1059:	e9 c2 ff ff ff       	jmp    1020 <_init+0x20>
+    105e:	66 90                	xchg   %ax,%ax
+    1060:	f3 0f 1e fa          	endbr64
+    1064:	68 03 00 00 00       	push   $0x3
+    1069:	e9 b2 ff ff ff       	jmp    1020 <_init+0x20>
+    106e:	66 90                	xchg   %ax,%ax
+Disassembly of section .plt.got:
+
+0000000000001070 <__cxa_finalize@plt>:
+    1070:	f3 0f 1e fa          	endbr64
+    1074:	ff 25 66 2f 00 00    	jmp    *0x2f66(%rip)        # 3fe0 <__cxa_finalize@GLIBC_2.2.5>
+    107a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+Disassembly of section .plt.sec:
+
+0000000000001080 <lib_self_base@plt>:
+    1080:	f3 0f 1e fa          	endbr64
+    1084:	ff 25 76 2f 00 00    	jmp    *0x2f76(%rip)        # 4000 <lib_self_base@Base>
+    108a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+0000000000001090 <__stack_chk_fail@plt>:
+    1090:	f3 0f 1e fa          	endbr64
+    1094:	ff 25 6e 2f 00 00    	jmp    *0x2f6e(%rip)        # 4008 <__stack_chk_fail@GLIBC_2.4>
+    109a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+00000000000010a0 <dladdr@plt>:
+    10a0:	f3 0f 1e fa          	endbr64
+    10a4:	ff 25 66 2f 00 00    	jmp    *0x2f66(%rip)        # 4010 <dladdr@GLIBC_2.34>
+    10aa:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+00000000000010b0 <libfn@plt>:
+    10b0:	f3 0f 1e fa          	endbr64
+    10b4:	ff 25 5e 2f 00 00    	jmp    *0x2f5e(%rip)        # 4018 <libfn@Base>
+    10ba:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+--- .got 与 .got.plt 的文件初始值
+
+Hex dump of section '.got':
+  0x00003fc0 00000000 00000000 00000000 00000000 ................
+  0x00003fd0 00000000 00000000 00000000 00000000 ................
+  0x00003fe0 00000000 00000000                   ........
+
+
+Hex dump of section '.got.plt':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00003fe8 c03d0000 00000000 00000000 00000000 .=..............
+  0x00003ff8 00000000 00000000 30100000 00000000 ........0.......
+  0x00004008 40100000 00000000 50100000 00000000 @.......P.......
+  0x00004018 60100000 00000000                   `.......
+
+
+==================================================================
+## 2b. .plt.got 里的 __cxa_finalize 是谁调的
+==================================================================
+0000000000001160 <__do_global_dtors_aux>:
+    1160:	f3 0f 1e fa          	endbr64
+    1164:	80 3d d5 2e 00 00 00 	cmpb   $0x0,0x2ed5(%rip)        # 4040 <completed.0>
+    116b:	75 2b                	jne    1198 <__do_global_dtors_aux+0x38>
+    116d:	55                   	push   %rbp
+    116e:	48 83 3d 6a 2e 00 00 	cmpq   $0x0,0x2e6a(%rip)        # 3fe0 <__cxa_finalize@GLIBC_2.2.5>
+    1175:	00 
+    1176:	48 89 e5             	mov    %rsp,%rbp
+    1179:	74 0c                	je     1187 <__do_global_dtors_aux+0x27>
+    117b:	48 8b 3d a6 2e 00 00 	mov    0x2ea6(%rip),%rdi        # 4028 <__dso_handle>
+    1182:	e8 e9 fe ff ff       	call   1070 <__cxa_finalize@plt>
+
+==================================================================
+## 3. 立即绑定现场：probe_now（默认 -z now）
+==================================================================
+Disassembly of section .plt:
+
+0000000000001020 <.plt>:
+    1020:	ff 35 82 2f 00 00    	push   0x2f82(%rip)        # 3fa8 <_GLOBAL_OFFSET_TABLE_+0x8>
+    1026:	ff 25 84 2f 00 00    	jmp    *0x2f84(%rip)        # 3fb0 <_GLOBAL_OFFSET_TABLE_+0x10>
+    102c:	0f 1f 40 00          	nopl   0x0(%rax)
+    1030:	f3 0f 1e fa          	endbr64
+    1034:	68 00 00 00 00       	push   $0x0
+    1039:	e9 e2 ff ff ff       	jmp    1020 <_init+0x20>
+    103e:	66 90                	xchg   %ax,%ax
+    1040:	f3 0f 1e fa          	endbr64
+    1044:	68 01 00 00 00       	push   $0x1
+    1049:	e9 d2 ff ff ff       	jmp    1020 <_init+0x20>
+    104e:	66 90                	xchg   %ax,%ax
+    1050:	f3 0f 1e fa          	endbr64
+    1054:	68 02 00 00 00       	push   $0x2
+    1059:	e9 c2 ff ff ff       	jmp    1020 <_init+0x20>
+    105e:	66 90                	xchg   %ax,%ax
+    1060:	f3 0f 1e fa          	endbr64
+    1064:	68 03 00 00 00       	push   $0x3
+    1069:	e9 b2 ff ff ff       	jmp    1020 <_init+0x20>
+    106e:	66 90                	xchg   %ax,%ax
+Disassembly of section .plt.got:
+
+0000000000001070 <__cxa_finalize@plt>:
+    1070:	f3 0f 1e fa          	endbr64
+    1074:	ff 25 7e 2f 00 00    	jmp    *0x2f7e(%rip)        # 3ff8 <__cxa_finalize@GLIBC_2.2.5>
+    107a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+Disassembly of section .plt.sec:
+
+0000000000001080 <lib_self_base@plt>:
+    1080:	f3 0f 1e fa          	endbr64
+    1084:	ff 25 2e 2f 00 00    	jmp    *0x2f2e(%rip)        # 3fb8 <lib_self_base@Base>
+    108a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+0000000000001090 <__stack_chk_fail@plt>:
+    1090:	f3 0f 1e fa          	endbr64
+    1094:	ff 25 26 2f 00 00    	jmp    *0x2f26(%rip)        # 3fc0 <__stack_chk_fail@GLIBC_2.4>
+    109a:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+00000000000010a0 <dladdr@plt>:
+    10a0:	f3 0f 1e fa          	endbr64
+    10a4:	ff 25 1e 2f 00 00    	jmp    *0x2f1e(%rip)        # 3fc8 <dladdr@GLIBC_2.34>
+    10aa:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+
+00000000000010b0 <libfn@plt>:
+    10b0:	f3 0f 1e fa          	endbr64
+    10b4:	ff 25 16 2f 00 00    	jmp    *0x2f16(%rip)        # 3fd0 <libfn@Base>
+    10ba:	66 0f 1f 44 00 00    	nopw   0x0(%rax,%rax,1)
+--- .got（注意 .got.plt 已经不存在，GOT[0..2] 挪到了 .got 开头）
+
+Hex dump of section '.got':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00003fa0 903d0000 00000000 00000000 00000000 .=..............
+  0x00003fb0 00000000 00000000 30100000 00000000 ........0.......
+  0x00003fc0 40100000 00000000 50100000 00000000 @.......P.......
+  0x00003fd0 60100000 00000000 00000000 00000000 `...............
+  0x00003fe0 00000000 00000000 00000000 00000000 ................
+  0x00003ff0 00000000 00000000 00000000 00000000 ................
+
+
+==================================================================
+## 4. 运行时追踪：槽里到底是谁的地址
+==================================================================
+
+########## probe_lazy  +  liblazy.so.1.0
+# exe slot(libfn)=0x0000000000004018  exe GOT=0x0000000000003fe8   lib slot(puts)=0x0000000000004000  lib GOT=0x0000000000003fe8
+
+>>> probe_lazy + liblazy.so.1.0
+exe base 0x000056735d81a000   lib base 0x00007ee2af588000
+exe GOT[0..2] = 0x0000000000003dc0 0x00007ee2af5c82e0 0x00007ee2af5a42f0
+lib GOT[0..2] = 0x0000000000003de8 0x00007ee2af58d200 0x00007ee2af5a42f0
+start   exe[libfn]=0x000056735d81b060  lib[puts]=0x00007ee2af589030
+1st call exe[libfn]=0x00007ee2af589159  lib[puts]=0x00007ee2af287cc0
+2nd call exe[libfn]=0x00007ee2af589159  lib[puts]=0x00007ee2af287cc0
+exe GOT[0..2] = 0x0000000000003dc0 0x00007ee2af5c82e0 0x00007ee2af5a42f0
+lib GOT[0..2] = 0x0000000000003de8 0x00007ee2af58d200 0x00007ee2af5a42f0
+sum = 87
+  [libfn: puts() called from inside the library]
+  [libfn: puts() called from inside the library]
+
+>>> probe_lazy + liblazy.so.1.0  [LD_BIND_NOW=1]
+exe base 0x000063e063efd000   lib base 0x000072849e38b000
+exe GOT[0..2] = 0x0000000000003dc0 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003de8 0x0000000000000000 0x0000000000000000
+start   exe[libfn]=0x000072849e38c159  lib[puts]=0x000072849e087cc0
+1st call exe[libfn]=0x000072849e38c159  lib[puts]=0x000072849e087cc0
+2nd call exe[libfn]=0x000072849e38c159  lib[puts]=0x000072849e087cc0
+exe GOT[0..2] = 0x0000000000003dc0 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003de8 0x0000000000000000 0x0000000000000000
+sum = 87
+  [libfn: puts() called from inside the library]
+  [libfn: puts() called from inside the library]
+
+########## probe_now  +  liblazy.so.1.0
+# exe slot(libfn)=0x0000000000003fd0  exe GOT=0x0000000000003fa0   lib slot(puts)=0x0000000000004000  lib GOT=0x0000000000003fe8
+
+>>> probe_now + liblazy.so.1.0
+exe base 0x000056071016e000   lib base 0x000076ecab1a1000
+exe GOT[0..2] = 0x0000000000003d90 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003de8 0x000076ecab1a6200 0x000076ecab1bd2f0
+start   exe[libfn]=0x000076ecab1a2159  lib[puts]=0x000076ecab1a2030
+1st call exe[libfn]=0x000076ecab1a2159  lib[puts]=0x000076ecaae87cc0
+2nd call exe[libfn]=0x000076ecab1a2159  lib[puts]=0x000076ecaae87cc0
+exe GOT[0..2] = 0x0000000000003d90 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003de8 0x000076ecab1a6200 0x000076ecab1bd2f0
+sum = 87
+  [libfn: puts() called from inside the library]
+  [libfn: puts() called from inside the library]
+
+>>> probe_now + liblazy.so.1.0  [LD_BIND_NOW=1]
+exe base 0x00005a10dc45e000   lib base 0x00007dd971b1c000
+exe GOT[0..2] = 0x0000000000003d90 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003de8 0x0000000000000000 0x0000000000000000
+start   exe[libfn]=0x00007dd971b1d159  lib[puts]=0x00007dd971887cc0
+1st call exe[libfn]=0x00007dd971b1d159  lib[puts]=0x00007dd971887cc0
+2nd call exe[libfn]=0x00007dd971b1d159  lib[puts]=0x00007dd971887cc0
+exe GOT[0..2] = 0x0000000000003d90 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003de8 0x0000000000000000 0x0000000000000000
+sum = 87
+  [libfn: puts() called from inside the library]
+  [libfn: puts() called from inside the library]
+
+########## probe_lazynow  +  libnow.so.1.0
+# exe slot(libfn)=0x0000000000004018  exe GOT=0x0000000000003fe8   lib slot(puts)=0x0000000000003fb8  lib GOT=0x0000000000003fa0
+
+>>> probe_lazynow + libnow.so.1.0
+exe base 0x0000613d767be000   lib base 0x00007c53d786b000
+exe GOT[0..2] = 0x0000000000003dc0 0x00007c53d78ab2e0 0x00007c53d78872f0
+lib GOT[0..2] = 0x0000000000003db0 0x0000000000000000 0x0000000000000000
+start   exe[libfn]=0x0000613d767bf060  lib[puts]=0x00007c53d7687cc0
+1st call exe[libfn]=0x00007c53d786c159  lib[puts]=0x00007c53d7687cc0
+2nd call exe[libfn]=0x00007c53d786c159  lib[puts]=0x00007c53d7687cc0
+exe GOT[0..2] = 0x0000000000003dc0 0x00007c53d78ab2e0 0x00007c53d78872f0
+lib GOT[0..2] = 0x0000000000003db0 0x0000000000000000 0x0000000000000000
+sum = 87
+  [libfn: puts() called from inside the library]
+  [libfn: puts() called from inside the library]
+
+>>> probe_lazynow + libnow.so.1.0  [LD_BIND_NOW=1]
+exe base 0x0000652bf15ef000   lib base 0x00007ade3158a000
+exe GOT[0..2] = 0x0000000000003dc0 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003db0 0x0000000000000000 0x0000000000000000
+start   exe[libfn]=0x00007ade3158b159  lib[puts]=0x00007ade31287cc0
+1st call exe[libfn]=0x00007ade3158b159  lib[puts]=0x00007ade31287cc0
+2nd call exe[libfn]=0x00007ade3158b159  lib[puts]=0x00007ade31287cc0
+exe GOT[0..2] = 0x0000000000003dc0 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003db0 0x0000000000000000 0x0000000000000000
+sum = 87
+  [libfn: puts() called from inside the library]
+  [libfn: puts() called from inside the library]
+
+########## probe_nownow  +  libnow.so.1.0
+# exe slot(libfn)=0x0000000000003fd0  exe GOT=0x0000000000003fa0   lib slot(puts)=0x0000000000003fb8  lib GOT=0x0000000000003fa0
+
+>>> probe_nownow + libnow.so.1.0
+exe base 0x000058780c4c7000   lib base 0x00007a7b8d9ce000
+exe GOT[0..2] = 0x0000000000003d90 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003db0 0x0000000000000000 0x0000000000000000
+start   exe[libfn]=0x00007a7b8d9cf159  lib[puts]=0x00007a7b8d687cc0
+1st call exe[libfn]=0x00007a7b8d9cf159  lib[puts]=0x00007a7b8d687cc0
+2nd call exe[libfn]=0x00007a7b8d9cf159  lib[puts]=0x00007a7b8d687cc0
+exe GOT[0..2] = 0x0000000000003d90 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003db0 0x0000000000000000 0x0000000000000000
+sum = 87
+  [libfn: puts() called from inside the library]
+  [libfn: puts() called from inside the library]
+
+>>> probe_nownow + libnow.so.1.0  [LD_BIND_NOW=1]
+exe base 0x0000584d66706000   lib base 0x00007a4760597000
+exe GOT[0..2] = 0x0000000000003d90 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003db0 0x0000000000000000 0x0000000000000000
+start   exe[libfn]=0x00007a4760598159  lib[puts]=0x00007a4760287cc0
+1st call exe[libfn]=0x00007a4760598159  lib[puts]=0x00007a4760287cc0
+2nd call exe[libfn]=0x00007a4760598159  lib[puts]=0x00007a4760287cc0
+exe GOT[0..2] = 0x0000000000003d90 0x0000000000000000 0x0000000000000000
+lib GOT[0..2] = 0x0000000000003db0 0x0000000000000000 0x0000000000000000
+sum = 87
+  [libfn: puts() called from inside the library]
+  [libfn: puts() called from inside the library]
+
+==================================================================
+## 5. LD_DEBUG=bindings 的时序（只挑 libfn / puts / dladdr）
+==================================================================
+      1899:	binding file ./probe_now [0] to /root/pltlab2/liblazy.so.1 [0]: normal symbol `libfn'
+      1899:	binding file /root/pltlab2/liblazy.so.1 [0] to /lib/x86_64-linux-gnu/libc.so.6 [0]: normal symbol `puts' [GLIBC_2.2.5]
+>>> timeline
+start   exe[libfn]=0x00007dcdbaa61159  lib[puts]=0x00007dcdbaa61030
+1st call exe[libfn]=0x00007dcdbaa61159  lib[puts]=0x00007dcdba887cc0
+2nd call exe[libfn]=0x00007dcdbaa61159  lib[puts]=0x00007dcdba887cc0
+
+==================================================================
+## 6. RELRO 到底锁住了哪一段：直接往 GOT 槽里写
+==================================================================
+--- liblazy.so.1.0
+ LOAD 0x000000 0x0000000000000000 0x0000000000000000 0x000668 0x000668 R 0x1000
+ LOAD 0x001000 0x0000000000001000 0x0000000000001000 0x0001e1 0x0001e1 R E 0x1000
+ LOAD 0x002000 0x0000000000002000 0x0000000000002000 0x00011c 0x00011c R 0x1000
+ LOAD 0x002dd8 0x0000000000003dd8 0x0000000000003dd8 0x00024c 0x000250 RW 0x1000
+ GNU_RELRO 0x002dd8 0x0000000000003dd8 0x0000000000003dd8 0x000228 0x000228 R 0x1
+     .got vaddr=0000000000003fb8 size=000030
+     .got.plt vaddr=0000000000003fe8 size=000030
+--- libnow.so.1.0
+ LOAD 0x000000 0x0000000000000000 0x0000000000000000 0x000668 0x000668 R 0x1000
+ LOAD 0x001000 0x0000000000001000 0x0000000000001000 0x0001e1 0x0001e1 R E 0x1000
+ LOAD 0x002000 0x0000000000002000 0x0000000000002000 0x00011c 0x00011c R 0x1000
+ LOAD 0x002da0 0x0000000000003da0 0x0000000000003da0 0x00026c 0x000270 RW 0x1000
+ GNU_RELRO 0x002da0 0x0000000000003da0 0x0000000000003da0 0x000260 0x000260 R 0x1
+     .got vaddr=0000000000003fa0 size=000060
+--- 懒绑定库 liblazy（partial RELRO）：.got.plt 里的 puts 槽 vs .got 里的 libdata 槽
+  liblazy .got.plt[puts]   addr=0x72d043094000  -> write OK（可写）
+  liblazy .got[0]          addr=0x79a53d5d9fb8  -> signal 11 (SIGSEGV，不可写)
+--- 立即绑定库 libnow（full RELRO）：puts 槽
+  libnow .got[puts]        addr=0x716b30153fb8  -> signal 11 (SIGSEGV，不可写)
+
+==================================================================
+## 7. dlopen：RTLD_LAZY / RTLD_NOW 能改什么、不能改什么
+==================================================================
+--- dlopen(liblazy, RTLD_LAZY)
+dlopen(./liblazy.so.1.0, RTLD_LAZY)
+  lib base        = 0x00007944ae32f000
+  before lib[puts]= 0x00007944ae330030
+  [libfn: puts() called from inside the library]
+  after1 lib[puts]= 0x00007944ae087cc0
+  [libfn: puts() called from inside the library]
+  after2 lib[puts]= 0x00007944ae087cc0
+--- dlopen(liblazy, RTLD_NOW)
+dlopen(./liblazy.so.1.0, RTLD_NOW)
+  lib base        = 0x0000777eacb67000
+  before lib[puts]= 0x0000777eac887cc0
+  [libfn: puts() called from inside the library]
+  after1 lib[puts]= 0x0000777eac887cc0
+  [libfn: puts() called from inside the library]
+  after2 lib[puts]= 0x0000777eac887cc0
+--- dlopen(libnow, RTLD_LAZY)（库自己带 DF_BIND_NOW，LAZY 压不住）
+dlopen(./libnow.so.1.0, RTLD_LAZY)
+  lib base        = 0x000078e9eef70000
+  before lib[puts]= 0x000078e9eec87cc0
+  [libfn: puts() called from inside the library]
+  after1 lib[puts]= 0x000078e9eec87cc0
+  [libfn: puts() called from inside the library]
+  after2 lib[puts]= 0x000078e9eec87cc0
+
+==================================================================
+## 8. 系统库自己是怎么编的
+==================================================================
+libc.so.6        /lib/x86_64-linux-gnu/libc.so.6
+     0x000000000000001e (FLAGS)              BIND_NOW STATIC_TLS
+     0x000000006ffffffb (FLAGS_1)            Flags: NOW
+libm.so.6        /lib/x86_64-linux-gnu/libm.so.6
+     0x000000000000001e (FLAGS)              BIND_NOW STATIC_TLS
+     0x000000006ffffffb (FLAGS_1)            Flags: NOW
+libstdc++.so.6   /lib/x86_64-linux-gnu/libstdc++.so.6
+      (无 FLAGS / BIND_NOW 标记)
+libz.so.1        /lib/x86_64-linux-gnu/libz.so.1
+      (无 FLAGS / BIND_NOW 标记)
+
+==================================================================
+## 9. gcc 默认给谁追 -z now
+==================================================================
+%{!fsyntax-only:%{!c:%{!M:%{!MM:%{!E:%{!S:    %(linker) %{!fno-use-linker-plugin:%{!fno-lto:     -plugin %(linker_plugin_file)     -plugin-opt=%(lto_wrapper)     -plugin-opt=-fresolution=%u.res         %{flinker-output=*:-plugin-opt=-linker-output-known}     %{!nostdlib:%{!nodefaultlibs:%:pass-through-libs(%(link_gcc_c_sequence))}}     }}%{flto|flto=*:%<fcompare-debug*}     %{flto} %{fno-lto} %{flto=*} %l %{static|shared|r:;!no-pie:-pie -z now} %{fuse-ld=*:-fuse-ld=%*}  %{gz|gz=zlib:--compress-debug-sections=zlib} %{gz=none:--compress-debug-sections=none} %{gz=zstd:--compress-debug-sections=zstd} %{gz=zlib-gnu:} -z relro  %:get-pkg-metadata() %X %{o*} %{e*} %{N} %{n} %{r}    %{s} %{t} %{u*} %{z} %{Z} %{!nostdlib:%{!r:%{!nostartfiles:%S}}}     %{static|no-pie|static-pie:} %@{L*} %(mfwrap) %(link_libgcc) %{fvtable-verify=none:} %{fvtable-verify=std:   %e-fvtable-verify=std is not supported in this configuration} %{fvtable-verify=preinit:   %e-fvtable-verify=preinit is not supported in this configuration} %{!nostdlib:%{!r:%{!nodefaultlibs:%{%:sanitize(address):%{!shared:libasan_preinit%O%s} %{static-libasan:%{!shared:-Bstatic --whole-archive -lasan --no-whole-archive -Bdynamic}}%{!static-libasan:--push-state --no-as-needed -lasan --pop-state}}     %{%:sanitize(hwaddress):%{!shared:libhwasan_preinit%O%s} %{static-libhwasan:%{!shared:-Bstatic --whole-archive -lhwasan --no-whole-archive -Bdynamic}}%{!static-libhwasan:--push-state --no-as-needed -lhwasan --pop-state}}     %{%:sanitize(thread):%{!shared:libtsan_preinit%O%s} %{static-libtsan:%{!shared:-Bstatic --whole-archive -ltsan --no-whole-archive -Bdynamic}}%{!static-libtsan:--push-state --no-as-needed -ltsan --pop-state}}     %{%:sanitize(leak):%{!shared:liblsan_preinit%O%s} %{static-liblsan:%{!shared:-Bstatic --whole-archive -llsan --no-whole-archive -Bdynamic}}%{!static-liblsan:--push-state --no-as-needed -llsan --pop-state}}}}} %o      %{fopenacc|fopenmp|%:gt(%{ftree-parallelize-loops=*:%*} 1):	%:include(libgomp.spec)%(link_gomp)}    %{fgnu-tm:%:include(libitm.spec)%(link_itm)}    %(mflib)  %{fsplit-stack: --wrap=pthread_create}    %{fprofile-arcs|fprofile-generate*|coverage:-lgcov} %{!nostdlib:%{!r:%{!nodefaultlibs:%{%:sanitize(address): %{static-libasan|static:%:include(libsanitizer.spec)%(link_libasan)}    %{static:%ecannot specify -static with -fsanitize=address}}    %{%:sanitize(hwaddress): %{static-libhwasan|static:%:include(libsanitizer.spec)%(link_libhwasan)}	%{static:%ecannot specify -static with -fsanitize=hwaddress}}    %{%:sanitize(thread): %{static-libtsan|static:%:include(libsanitizer.spec)%(link_libtsan)}    %{static:%ecannot specify -static with -fsanitize=thread}}    %{%:sanitize(undefined):%{static-libubsan:-Bstatic} %{!static-libubsan:--push-state --no-as-needed} -lubsan  %{static-libubsan:-Bdynamic} %{!static-libubsan:--pop-state} %{static-libubsan|static:%:include(libsanitizer.spec)%(link_libubsan)}}    %{%:sanitize(leak): %{static-liblsan|static:%:include(libsanitizer.spec)%(link_liblsan)}}}}}     %{!nostdlib:%{!r:%{!nodefaultlibs:%(link_ssp) %(link_gcc_c_sequence)}}}    %{!nostdlib:%{!r:%{!nostartfiles:%E}}} %{T*}  
+%(post_link) }}}}}}
+--- 实测：同样一份源码，四种构建方式的 FLAGS 与节
+--- v_default
+     0x000000000000001e (FLAGS)              BIND_NOW
+     0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+    [11] .rela.plt         RELA            00000000000006b0 0006b0 000060 18  AI  6  24  8
+    [13] .plt              PROGBITS        0000000000001020 001020 000050 10  AX  0   0 16
+    [14] .plt.got          PROGBITS        0000000000001070 001070 000010 10  AX  0   0 16
+    [15] .plt.sec          PROGBITS        0000000000001080 001080 000040 10  AX  0   0 16
+    [24] .got              PROGBITS        0000000000003fa0 002fa0 000060 08  WA  0   0  8
+--- v_lazy
+     0x000000006ffffffb (FLAGS_1)            Flags: PIE
+    [11] .rela.plt         RELA            00000000000006b0 0006b0 000060 18  AI  6  25  8
+    [13] .plt              PROGBITS        0000000000001020 001020 000050 10  AX  0   0 16
+    [14] .plt.got          PROGBITS        0000000000001070 001070 000010 10  AX  0   0 16
+    [15] .plt.sec          PROGBITS        0000000000001080 001080 000040 10  AX  0   0 16
+    [24] .got              PROGBITS        0000000000003fc0 002fc0 000028 08  WA  0   0  8
+    [25] .got.plt          PROGBITS        0000000000003fe8 002fe8 000038 08  WA  0   0  8
+--- v_nopie
+      (无 FLAGS / BIND_NOW 标记)
+    [11] .rela.plt         RELA            0000000000400568 000568 000060 18  AI  6  24  8
+    [13] .plt              PROGBITS        0000000000401020 001020 000050 10  AX  0   0 16
+    [14] .plt.sec          PROGBITS        0000000000401070 001070 000040 10  AX  0   0 16
+    [23] .got              PROGBITS        0000000000403fd8 002fd8 000010 08  WA  0   0  8
+    [24] .got.plt          PROGBITS        0000000000403fe8 002fe8 000038 08  WA  0   0  8
+--- v_shared.so
+      (无 FLAGS / BIND_NOW 标记)
+    [ 9] .rela.plt         RELA            0000000000000618 000618 000048 18  AI  4  23  8
+    [11] .plt              PROGBITS        0000000000001020 001020 000040 10  AX  0   0 16
+    [12] .plt.got          PROGBITS        0000000000001060 001060 000010 10  AX  0   0 16
+    [13] .plt.sec          PROGBITS        0000000000001070 001070 000030 10  AX  0   0 16
+    [22] .got              PROGBITS        0000000000003fb8 002fb8 000030 08  WA  0   0  8
+    [23] .got.plt          PROGBITS        0000000000003fe8 002fe8 000030 08  WA  0   0  8
+
+==================================================================
+## 10. -fno-plt：把 PLT 整层删掉，函数也走 GOT
+==================================================================
+[12] .plt              PROGBITS        0000000000001020 001020 000010 10  AX  0   0 16
+[13] .plt.got          PROGBITS        0000000000001030 001030 000010 10  AX  0   0 16
+[22] .got              PROGBITS        0000000000003fa0 002fa0 000060 08  WA  0   0  8
+--- 重定位（注意函数变成了 GLOB_DAT，不再有 JUMP_SLOT）
+0000000000003fb8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 lib_self_base + 0
+0000000000003fc0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000003fc8  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fd0  0000000400000006 R_X86_64_GLOB_DAT      0000000000000000 __stack_chk_fail@GLIBC_2.4 + 0
+0000000000003fd8  0000000500000006 R_X86_64_GLOB_DAT      0000000000000000 dladdr@GLIBC_2.34 + 0
+0000000000003fe0  0000000600000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003fe8  0000000700000006 R_X86_64_GLOB_DAT      0000000000000000 libfn + 0
+0000000000003ff0  0000000800000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003ff8  0000000900000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+--- 调用点
+    105f:	ff 15 5b 2f 00 00    	call   *0x2f5b(%rip)        # 3fc0 <__libc_start_main@GLIBC_2.34>
+    120d:	ff 15 bd 2d 00 00    	call   *0x2dbd(%rip)        # 3fd0 <__stack_chk_fail@GLIBC_2.4>
+    1329:	ff 15 a1 2c 00 00    	call   *0x2ca1(%rip)        # 3fd0 <__stack_chk_fail@GLIBC_2.4>
+    159c:	ff 15 36 2a 00 00    	call   *0x2a36(%rip)        # 3fd8 <dladdr@GLIBC_2.34>
+    15aa:	ff 15 08 2a 00 00    	call   *0x2a08(%rip)        # 3fb8 <lib_self_base@Base>
+    16cb:	ff 15 17 29 00 00    	call   *0x2917(%rip)        # 3fe8 <libfn@Base>
+    1724:	ff 15 be 28 00 00    	call   *0x28be(%rip)        # 3fe8 <libfn@Base>
+    17f6:	ff 15 d4 27 00 00    	call   *0x27d4(%rip)        # 3fd0 <__stack_chk_fail@GLIBC_2.4>
+--- 对比：普通 PLT 构建里同样这几行长什么样
+    161a:	e8 81 fa ff ff       	call   10a0 <dladdr@plt>
+    1747:	e8 64 f9 ff ff       	call   10b0 <libfn@plt>
+    179f:	e8 0c f9 ff ff       	call   10b0 <libfn@plt>
+--- FLAGS
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE

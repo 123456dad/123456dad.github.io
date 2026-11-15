@@ -1,0 +1,239 @@
+
+========== 0. 环境 ==========
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+x86_64
+
+========== 1. 准备源码：a1/a2 各定义一个同名函数 a，b1/b2 各自调用它 ==========
+a1.c
+a2.c
+b1.c
+b2.c
+main.c
+
+========== 2. 编译四个共享对象（关键：soname + rpath=$ORIGIN） ==========
+
+$ gcc -fPIC -shared -O0 -Wl,-soname,a1.so a1.c -o a1.so
+
+$ gcc -fPIC -shared -O0 -Wl,-soname,a2.so a2.c -o a2.so
+
+$ gcc -fPIC -shared -O0 b1.c ./a1.so -Wl,-soname,b1.so -Wl,-rpath,$ORIGIN -o b1.so
+
+$ gcc -fPIC -shared -O0 b2.c ./a2.so -Wl,-soname,b2.so -Wl,-rpath,$ORIGIN -o b2.so
+
+========== 3. NEEDED 里应该只有裸文件名 ==========
+$ readelf -dW b1.so | grep -E "NEEDED|RUNPATH"
+ 0x0000000000000001 (NEEDED)             Shared library: [a1.so]
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]
+$ readelf -dW b2.so | grep -E "NEEDED|RUNPATH"
+ 0x0000000000000001 (NEEDED)             Shared library: [a2.so]
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]
+
+========== 4. ldd：a1.so / a2.so 被解析到哪 ==========
+
+$ ldd b1.so
+	linux-vdso.so.1 (0x00007ffdaa9e0000)
+	a1.so => /root/sympri/./a1.so (0x0000765780e49000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000765780c00000)
+	/lib64/ld-linux-x86-64.so.2 (0x0000765780e55000)
+
+$ ldd b2.so
+	linux-vdso.so.1 (0x00007ffd3f7ef000)
+	a2.so => /root/sympri/./a2.so (0x000074e716c95000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x000074e716a00000)
+	/lib64/ld-linux-x86-64.so.2 (0x000074e716ca1000)
+
+========== 5. 链接主程序（b1 在前）并运行 → 两个 a1.c ==========
+
+$ gcc -O0 main.c ./b1.so ./b2.so -Wl,-rpath,$ORIGIN -Wl,-rpath-link,. -o main
+$ readelf -dW main | grep -E "NEEDED|RUNPATH"
+ 0x0000000000000001 (NEEDED)             Shared library: [b1.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [b2.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]
+
+$ ./main
+a1.c
+a1.c
+7bbf5d87b000-7bbf5d87c000 r--p 00000000 08:30 57603                      /root/sympri/a2.so
+7bbf5d87c000-7bbf5d87d000 r-xp 00001000 08:30 57603                      /root/sympri/a2.so
+7bbf5d87d000-7bbf5d87e000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+7bbf5d87e000-7bbf5d87f000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+7bbf5d87f000-7bbf5d880000 rw-p 00003000 08:30 57603                      /root/sympri/a2.so
+7bbf5d880000-7bbf5d881000 r--p 00000000 08:30 57601                      /root/sympri/a1.so
+7bbf5d881000-7bbf5d882000 r-xp 00001000 08:30 57601                      /root/sympri/a1.so
+7bbf5d882000-7bbf5d883000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+7bbf5d883000-7bbf5d884000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+7bbf5d884000-7bbf5d885000 rw-p 00003000 08:30 57601                      /root/sympri/a1.so
+7bbf5d88a000-7bbf5d88b000 r--p 00000000 08:30 57610                      /root/sympri/b2.so
+7bbf5d88b000-7bbf5d88c000 r-xp 00001000 08:30 57610                      /root/sympri/b2.so
+7bbf5d88c000-7bbf5d88d000 r--p 00002000 08:30 57610                      /root/sympri/b2.so
+7bbf5d88d000-7bbf5d88e000 r--p 00002000 08:30 57610                      /root/sympri/b2.so
+7bbf5d88e000-7bbf5d88f000 rw-p 00003000 08:30 57610                      /root/sympri/b2.so
+7bbf5d88f000-7bbf5d890000 r--p 00000000 08:30 57608                      /root/sympri/b1.so
+7bbf5d890000-7bbf5d891000 r-xp 00001000 08:30 57608                      /root/sympri/b1.so
+7bbf5d891000-7bbf5d892000 r--p 00002000 08:30 57608                      /root/sympri/b1.so
+7bbf5d892000-7bbf5d893000 r--p 00002000 08:30 57608                      /root/sympri/b1.so
+7bbf5d893000-7bbf5d894000 rw-p 00003000 08:30 57608                      /root/sympri/b1.so
+
+========== 6. 反转链接顺序（b2 在前）→ 两个 a2.c ==========
+
+$ gcc -O0 main.c ./b2.so ./b1.so -Wl,-rpath,$ORIGIN -Wl,-rpath-link,. -o main_rev
+
+$ ./main_rev
+a2.c
+a2.c
+7d95bbe8e000-7d95bbe8f000 r--p 00000000 08:30 57601                      /root/sympri/a1.so
+7d95bbe8f000-7d95bbe90000 r-xp 00001000 08:30 57601                      /root/sympri/a1.so
+7d95bbe90000-7d95bbe91000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+7d95bbe91000-7d95bbe92000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+7d95bbe92000-7d95bbe93000 rw-p 00003000 08:30 57601                      /root/sympri/a1.so
+7d95bbe93000-7d95bbe94000 r--p 00000000 08:30 57603                      /root/sympri/a2.so
+7d95bbe94000-7d95bbe95000 r-xp 00001000 08:30 57603                      /root/sympri/a2.so
+7d95bbe95000-7d95bbe96000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+7d95bbe96000-7d95bbe97000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+7d95bbe97000-7d95bbe98000 rw-p 00003000 08:30 57603                      /root/sympri/a2.so
+7d95bbe9d000-7d95bbe9e000 r--p 00000000 08:30 57608                      /root/sympri/b1.so
+7d95bbe9e000-7d95bbe9f000 r-xp 00001000 08:30 57608                      /root/sympri/b1.so
+7d95bbe9f000-7d95bbea0000 r--p 00002000 08:30 57608                      /root/sympri/b1.so
+7d95bbea0000-7d95bbea1000 r--p 00002000 08:30 57608                      /root/sympri/b1.so
+7d95bbea1000-7d95bbea2000 rw-p 00003000 08:30 57608                      /root/sympri/b1.so
+7d95bbea2000-7d95bbea3000 r--p 00000000 08:30 57610                      /root/sympri/b2.so
+7d95bbea3000-7d95bbea4000 r-xp 00001000 08:30 57610                      /root/sympri/b2.so
+7d95bbea4000-7d95bbea5000 r--p 00002000 08:30 57610                      /root/sympri/b2.so
+7d95bbea5000-7d95bbea6000 r--p 00002000 08:30 57610                      /root/sympri/b2.so
+7d95bbea6000-7d95bbea7000 rw-p 00003000 08:30 57610                      /root/sympri/b2.so
+
+========== 7. LD_PRELOAD 强行插到最前 → 也是 a2.c ==========
+
+$ env LD_PRELOAD=./a2.so ./main
+a2.c
+a2.c
+76efdc1fb000-76efdc1fc000 r--p 00000000 08:30 57601                      /root/sympri/a1.so
+76efdc1fc000-76efdc1fd000 r-xp 00001000 08:30 57601                      /root/sympri/a1.so
+76efdc1fd000-76efdc1fe000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+76efdc1fe000-76efdc1ff000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+76efdc1ff000-76efdc200000 rw-p 00003000 08:30 57601                      /root/sympri/a1.so
+76efdc205000-76efdc206000 r--p 00000000 08:30 57610                      /root/sympri/b2.so
+76efdc206000-76efdc207000 r-xp 00001000 08:30 57610                      /root/sympri/b2.so
+76efdc207000-76efdc208000 r--p 00002000 08:30 57610                      /root/sympri/b2.so
+76efdc208000-76efdc209000 r--p 00002000 08:30 57610                      /root/sympri/b2.so
+76efdc209000-76efdc20a000 rw-p 00003000 08:30 57610                      /root/sympri/b2.so
+76efdc20a000-76efdc20b000 r--p 00000000 08:30 57608                      /root/sympri/b1.so
+76efdc20b000-76efdc20c000 r-xp 00001000 08:30 57608                      /root/sympri/b1.so
+76efdc20c000-76efdc20d000 r--p 00002000 08:30 57608                      /root/sympri/b1.so
+76efdc20d000-76efdc20e000 r--p 00002000 08:30 57608                      /root/sympri/b1.so
+76efdc20e000-76efdc20f000 rw-p 00003000 08:30 57608                      /root/sympri/b1.so
+76efdc20f000-76efdc210000 r--p 00000000 08:30 57603                      /root/sympri/a2.so
+76efdc210000-76efdc211000 r-xp 00001000 08:30 57603                      /root/sympri/a2.so
+76efdc211000-76efdc212000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+76efdc212000-76efdc213000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+76efdc213000-76efdc214000 rw-p 00003000 08:30 57603                      /root/sympri/a2.so
+
+========== 8. 谁被真正绑定：LD_DEBUG=bindings ==========
+$ LD_DEBUG=bindings ./main 2>&1 | grep "symbol .a."
+       808:	binding file /root/sympri/b1.so [0] to /root/sympri/a1.so [0]: normal symbol `a'
+       808:	binding file /root/sympri/b2.so [0] to /root/sympri/a1.so [0]: normal symbol `a'
+
+========== 9. 装载与 .init 执行顺序：LD_DEBUG=libs ==========
+$ LD_DEBUG=libs ./main 2>&1 | grep "calling init"
+       811:	calling init: /lib64/ld-linux-x86-64.so.2
+       811:	calling init: /lib/x86_64-linux-gnu/libc.so.6
+       811:	calling init: /root/sympri/a2.so
+       811:	calling init: /root/sympri/a1.so
+       811:	calling init: /root/sympri/b2.so
+       811:	calling init: /root/sympri/b1.so
+
+========== 10. DT_RUNPATH 不向间接依赖传递（场景 A：库自带 RUNPATH） ==========
+$ readelf -dW b1.so | grep RUNPATH
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]
+
+$ ./main
+a1.c
+a1.c
+7ab79cd8f000-7ab79cd90000 r--p 00000000 08:30 57603                      /root/sympri/a2.so
+7ab79cd90000-7ab79cd91000 r-xp 00001000 08:30 57603                      /root/sympri/a2.so
+7ab79cd91000-7ab79cd92000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+7ab79cd92000-7ab79cd93000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+7ab79cd93000-7ab79cd94000 rw-p 00003000 08:30 57603                      /root/sympri/a2.so
+7ab79cd94000-7ab79cd95000 r--p 00000000 08:30 57601                      /root/sympri/a1.so
+7ab79cd95000-7ab79cd96000 r-xp 00001000 08:30 57601                      /root/sympri/a1.so
+7ab79cd96000-7ab79cd97000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+7ab79cd97000-7ab79cd98000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+7ab79cd98000-7ab79cd99000 rw-p 00003000 08:30 57601                      /root/sympri/a1.so
+7ab79cd9e000-7ab79cd9f000 r--p 00000000 08:30 57610                      /root/sympri/b2.so
+7ab79cd9f000-7ab79cda0000 r-xp 00001000 08:30 57610                      /root/sympri/b2.so
+7ab79cda0000-7ab79cda1000 r--p 00002000 08:30 57610                      /root/sympri/b2.so
+7ab79cda1000-7ab79cda2000 r--p 00002000 08:30 57610                      /root/sympri/b2.so
+7ab79cda2000-7ab79cda3000 rw-p 00003000 08:30 57610                      /root/sympri/b2.so
+7ab79cda3000-7ab79cda4000 r--p 00000000 08:30 57608                      /root/sympri/b1.so
+7ab79cda4000-7ab79cda5000 r-xp 00001000 08:30 57608                      /root/sympri/b1.so
+7ab79cda5000-7ab79cda6000 r--p 00002000 08:30 57608                      /root/sympri/b1.so
+7ab79cda6000-7ab79cda7000 r--p 00002000 08:30 57608                      /root/sympri/b1.so
+7ab79cda7000-7ab79cda8000 rw-p 00003000 08:30 57608                      /root/sympri/b1.so
+
+========== 11. 场景 B：库去掉 RUNPATH（主程序仍有）→ 加载失败 ==========
+
+$ gcc -fPIC -shared -O0 b1.c ./a1.so -o b1b.so
+
+$ gcc -fPIC -shared -O0 b2.c ./a2.so -o b2b.so
+$ readelf -dW b1b.so | grep -E "NEEDED|RUNPATH"
+ 0x0000000000000001 (NEEDED)             Shared library: [a1.so]
+
+$ gcc -O0 main.c ./b1b.so ./b2b.so -Wl,-rpath,$ORIGIN -Wl,-rpath-link,. -o mB
+$ readelf -dW mB | grep RUNPATH
+ 0x000000000000001d (RUNPATH)            Library runpath: [$ORIGIN]
+$ ./mB
+./mB: error while loading shared libraries: a1.so: cannot open shared object file: No such file or directory
+  → 失败：DT_RUNPATH 只作用于本对象的直接依赖，不传递给间接依赖
+
+========== 12. 场景 C：换成旧式 DT_RPATH（--disable-new-dtags）→ 又能跑 ==========
+
+$ gcc -fPIC -shared -O0 b1.c ./a1.so -Wl,--disable-new-dtags -Wl,-rpath,$ORIGIN -o b1c.so
+
+$ gcc -fPIC -shared -O0 b2.c ./a2.so -Wl,--disable-new-dtags -Wl,-rpath,$ORIGIN -o b2c.so
+$ readelf -dW b1c.so | grep -E "RPATH|RUNPATH"
+ 0x000000000000000f (RPATH)              Library rpath: [$ORIGIN]
+
+$ gcc -O0 main.c ./b1c.so ./b2c.so -Wl,--disable-new-dtags -Wl,-rpath,$ORIGIN -Wl,-rpath-link,. -o mC
+$ readelf -dW mC | grep -E "RPATH|RUNPATH"
+ 0x000000000000000f (RPATH)              Library rpath: [$ORIGIN]
+$ ./mC
+a1.c
+a1.c
+71321afab000-71321afac000 r--p 00000000 08:30 57603                      /root/sympri/a2.so
+71321afac000-71321afad000 r-xp 00001000 08:30 57603                      /root/sympri/a2.so
+71321afad000-71321afae000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+71321afae000-71321afaf000 r--p 00002000 08:30 57603                      /root/sympri/a2.so
+71321afaf000-71321afb0000 rw-p 00003000 08:30 57603                      /root/sympri/a2.so
+71321afb0000-71321afb1000 r--p 00000000 08:30 57601                      /root/sympri/a1.so
+71321afb1000-71321afb2000 r-xp 00001000 08:30 57601                      /root/sympri/a1.so
+71321afb2000-71321afb3000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+71321afb3000-71321afb4000 r--p 00002000 08:30 57601                      /root/sympri/a1.so
+71321afb4000-71321afb5000 rw-p 00003000 08:30 57601                      /root/sympri/a1.so
+
+========== 13. 附：NEEDED 里出现 '/' 会怎样（依赖库没有 soname） ==========
+
+$ gcc -fPIC -shared -O0 a1.c -o a1ns.so
+
+$ gcc -fPIC -shared -O0 b1.c ./a1ns.so -o b1ns.so
+$ readelf -dW b1ns.so | grep NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [./a1ns.so]
+  → 依赖库没有 soname 时，NEEDED 原样记下链接时给的 ./a1ns.so
+
+$ gcc -O0 main.c ./b1ns.so ./b2.so -Wl,-rpath,$ORIGIN -Wl,-rpath-link,. -o mP2
+$ readelf -dW mP2 | grep NEEDED
+ 0x0000000000000001 (NEEDED)             Shared library: [./b1ns.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [b2.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+
+$ ./mP2        （在库目录里能跑）
+a1.c
+a1.c
+
+$ cd /tmp && ~/sympri/mP2
+/root/sympri/mP2: error while loading shared libraries: ./b1ns.so: cannot open shared object file: No such file or directory
+  ↑ 名字里带 '/' 时 ld.so 直接把它当路径（相对当前工作目录），完全不查 RUNPATH
+
+========== 完成 ==========
+现场保留在 /root/sympri
