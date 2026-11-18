@@ -1,0 +1,159 @@
+
+==== 0. 环境 ====
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+
+==== 1. 四个产物 ====
+  app_bsym
+  app_pic
+  app_pie
+  libext.so
+  libinner.so
+  libinner_bsym.so
+  libpre.so
+
+--- 三个 app 的 ELF 类型（都是 DYN，因为都是 PIE）---
+  app_pie   DYN (Position-Independent Executable file)
+  app_pic   DYN (Position-Independent Executable file)
+  app_bsym  DYN (Position-Independent Executable file)
+
+==== 2. -fPIE -pie：内部一切直接寻址 ====
+--- use_local：gv 直接读，fa() 直接 call ---
+0000000000001200 <use_local>:
+    1200:	endbr64
+    1204:	call   11e0 <fa>
+    1209:	add    0x2e01(%rip),%eax        # 4010 <gv>
+    120f:	mov    %eax,%edx
+    1211:	call   11f0 <fs>
+    1216:	add    %edx,%eax
+    1218:	ret
+
+--- addr_fa：取自己函数的地址，只一条 lea ---
+0000000000001220 <addr_fa>:
+    1220:	endbr64
+    1224:	lea    -0x4b(%rip),%rax        # 11e0 <fa>
+    122b:	ret
+
+--- addr_gv ---
+0000000000001230 <addr_gv>:
+    1230:	endbr64
+    1234:	lea    0x2dd5(%rip),%rax        # 4010 <gv>
+    123b:	ret
+
+--- use_ext：外部数据与外部函数 ---
+0000000000001240 <use_ext>:
+    1240:	endbr64
+    1244:	sub    $0x8,%rsp
+    1248:	call   1080 <ext_f@plt>
+    124d:	add    0x2dc5(%rip),%eax        # 4018 <ext_g@@Base>
+    1253:	add    $0x8,%rsp
+    1257:	ret
+
+--- 全程序有几处 call 走了 PLT ---
+  0000000000001070 <inner_call@plt>:
+      10aa:	e8 c1 ff ff ff       	call   1070 <inner_call@plt>
+      10b6:	e8 c5 ff ff ff       	call   1080 <ext_f@plt>
+      10e0:	e8 ab ff ff ff       	call   1090 <__printf_chk@plt>
+      11b2:	e8 a9 fe ff ff       	call   1060 <__cxa_finalize@plt>
+      1248:	e8 33 fe ff ff       	call   1080 <ext_f@plt>
+
+--- 重定位表里与本程序自身符号有关的部分 ---
+
+==== 3. -fPIC -pie：同一份源码，编译器按可被抢占编 ====
+--- use_local ---
+0000000000001200 <use_local>:
+    1200:	endbr64
+    1204:	push   %rbx
+    1205:	mov    %edi,%ebx
+    1207:	call   11e0 <fa>
+    120c:	lea    0x2dfd(%rip),%rdx        # 4010 <gv>
+    1213:	mov    %ebx,%edi
+    1215:	add    (%rdx),%eax
+    1217:	mov    %eax,%edx
+    1219:	call   11f0 <fs>
+    121e:	pop    %rbx
+    121f:	add    %edx,%eax
+    1221:	ret
+
+--- addr_fa ---
+0000000000001230 <addr_fa>:
+    1230:	endbr64
+    1234:	lea    -0x5b(%rip),%rax        # 11e0 <fa>
+    123b:	ret
+
+--- 与 -fPIE 版的 .text 大小对比 ---
+  -fPIE  .text             PROGBITS        00000000000010a0 0010a0 0001b8 00  AX  0   0 16
+  -fPIC  .text             PROGBITS        00000000000010a0 0010a0 0001cb 00  AX  0   0 16
+
+==== 4. 外部数据：copy relocation 让它看起来也是相对的 ====
+--- app_pie 的重定位表 ---
+  0000000000004018  0000000800000005 R_X86_64_COPY          0000000000004018 ext_g + 0
+
+--- ext_g 在 app 的 .bss 里有一份副本吗 ---
+  8: 0000000000004018     4 OBJECT  GLOBAL DEFAULT   26 ext_g
+  43: 0000000000004018     4 OBJECT  GLOBAL DEFAULT   26 ext_g
+  .bss              NOBITS          0000000000004018 003014 000008 00  WA  0   0  8
+
+--- 禁用 copy reloc（-z nocopyreloc）之后 ---
+/usr/bin/ld: /tmp/ccMDHq6c.o: warning: relocation against `ext_g' in read-only section `.text.startup'
+/usr/bin/ld: warning: creating DT_TEXTREL in a PIE
+0000000000001240 <use_ext>:
+    1240:	endbr64
+    1244:	sub    $0x8,%rsp
+    1248:	call   1080 <ext_f@plt>
+    124d:	add    0x0(%rip),%eax        # 1253 <use_ext+0x13>
+    1253:	add    $0x8,%rsp
+    1257:	ret
+
+  00000000000010c5  0000000800000002 R_X86_64_PC32          0000000000000000 ext_g - 4
+  000000000000124f  0000000800000002 R_X86_64_PC32          0000000000000000 ext_g - 4
+  0000000000003fc8  0000000400000007 R_X86_64_JUMP_SLOT     0000000000000000 ext_f + 0
+
+==== 5. .so 内部调用自己的全局函数：走 PLT 桩 ====
+0000000000001130 <inner_call>:
+    1130:	endbr64
+    1134:	jmp    1050 <ifn@plt>
+
+Disassembly of section .fini:
+
+000000000000113c <_fini>:
+    113c:	endbr64
+    1140:	sub    $0x8,%rsp
+    1144:	add    $0x8,%rsp
+    1148:	ret
+
+--- 对比：libinner_bsym.so（-Bsymbolic）---
+0000000000001110 <inner_call>:
+    1110:	endbr64
+    1114:	jmp    1100 <ifn>
+
+Disassembly of section .fini:
+
+000000000000111c <_fini>:
+    111c:	endbr64
+    1120:	sub    $0x8,%rsp
+    1124:	add    $0x8,%rsp
+    1128:	ret
+
+==== 6. 这层桩到底有什么用：LD_PRELOAD 实测 ====
+--- 正常跑 ---
+  app_pie        : use_local=105 use_ext=17 inner_call=2
+  app_bsym       : use_local=105 use_ext=17 inner_call=2
+
+--- LD_PRELOAD=libpre.so（它把 ifn 实现成 return 999）---
+  app_pie        : use_local=105 use_ext=17 inner_call=999
+  app_bsym       : use_local=105 use_ext=17 inner_call=2
+
+  ↑ app_pie 里 .so 的 ifn 被抢走了（inner_call=999）
+  ↑ app_bsym 里 -Bsymbolic 让它直接 call，抢不动
+
+==== 7. 可执行文件自身能不能被抢 ====
+--- 给主程序 -rdynamic，让 fa 进 .dynsym，再造一个抢它的 preload ---
+  app_rdyn              : use_local=105 use_ext=17 inner_call=2
+  app_rdyn + preload fa : use_local=105 use_ext=17 inner_call=2
+  ↑ use_local 仍是 2：解析链顶端就是主程序本身，没人能抢
+
+==== 8. 小结数据 ====
+  -fPIE 的 .text 里 call 到 PLT 的条数: 6
+  -fPIE 的 use_local 里有几条指令    :  见第 2 节
+  libinner.so 的 inner_call 走 PLT   :  见第 5 节

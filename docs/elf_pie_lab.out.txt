@@ -1,0 +1,142 @@
+########## 1. 两个程序的 ELF 类型与入口 ##########
+--- pie ---
+  Type:                              DYN (Position-Independent Executable file)
+  Entry point address:               0x1060
+--- nopie ---
+  Type:                              EXEC (Executable file)
+  Entry point address:               0x401050
+
+########## 2. PIE 的程序头表（注意 VirtAddr 从 0 开始） ##########
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  PHDR           0x000040 0x0000000000000040 0x0000000000000040 0x0002d8 0x0002d8 R   0x8
+  INTERP         0x000318 0x0000000000000318 0x0000000000000318 0x00001c 0x00001c R   0x1
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+  LOAD           0x000000 0x0000000000000000 0x0000000000000000 0x000628 0x000628 R   0x1000
+  LOAD           0x001000 0x0000000000001000 0x0000000000001000 0x0001c1 0x0001c1 R E 0x1000
+  LOAD           0x002000 0x0000000000002000 0x0000000000002000 0x00011c 0x00011c R   0x1000
+  LOAD           0x002db8 0x0000000000003db8 0x0000000000003db8 0x00025c 0x000268 RW  0x1000
+  DYNAMIC        0x002dc8 0x0000000000003dc8 0x0000000000003dc8 0x0001f0 0x0001f0 RW  0x8
+  NOTE           0x000338 0x0000000000000338 0x0000000000000338 0x000030 0x000030 R   0x8
+  NOTE           0x000368 0x0000000000000368 0x0000000000000368 0x000044 0x000044 R   0x4
+  GNU_PROPERTY   0x000338 0x0000000000000338 0x0000000000000338 0x000030 0x000030 R   0x8
+  GNU_EH_FRAME   0x00203c 0x000000000000203c 0x000000000000203c 0x000034 0x000034 R   0x4
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x10
+  GNU_RELRO      0x002db8 0x0000000000003db8 0x0000000000003db8 0x000248 0x000248 R   0x1
+ Section to Segment mapping:
+
+########## 3. 非 PIE 的程序头表（VirtAddr 从 0x400000 开始） ##########
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  PHDR           0x000040 0x0000000000400040 0x0000000000400040 0x0002d8 0x0002d8 R   0x8
+  INTERP         0x000318 0x0000000000400318 0x0000000000400318 0x00001c 0x00001c R   0x1
+      [Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]
+  LOAD           0x000000 0x0000000000400000 0x0000000000400000 0x000500 0x000500 R   0x1000
+  LOAD           0x001000 0x0000000000401000 0x0000000000401000 0x0001ad 0x0001ad R E 0x1000
+  LOAD           0x002000 0x0000000000402000 0x0000000000402000 0x000114 0x000114 R   0x1000
+  LOAD           0x002df8 0x0000000000403df8 0x0000000000403df8 0x000224 0x000230 RW  0x1000
+  DYNAMIC        0x002e08 0x0000000000403e08 0x0000000000403e08 0x0001d0 0x0001d0 RW  0x8
+  NOTE           0x000338 0x0000000000400338 0x0000000000400338 0x000030 0x000030 R   0x8
+  NOTE           0x000368 0x0000000000400368 0x0000000000400368 0x000044 0x000044 R   0x4
+  GNU_PROPERTY   0x000338 0x0000000000400338 0x0000000000400338 0x000030 0x000030 R   0x8
+  GNU_EH_FRAME   0x00203c 0x000000000040203c 0x000000000040203c 0x000034 0x000034 R   0x4
+  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0x10
+  GNU_RELRO      0x002df8 0x0000000000403df8 0x0000000000403df8 0x000208 0x000208 R   0x1
+ Section to Segment mapping:
+
+########## 4. 段表里的地址字段 ##########
+--- pie ---
+  [16] .text             PROGBITS        0000000000001060 001060 000152 00  AX  0   0 16
+  [18] .rodata           PROGBITS        0000000000002000 002000 00003a 00   A  0   0  4
+  [25] .data             PROGBITS        0000000000004000 003000 000014 00  WA  0   0  8
+  [26] .bss              NOBITS          0000000000004014 003014 00000c 00  WA  0   0  4
+--- nopie ---
+  [15] .text             PROGBITS        0000000000401050 001050 00014f 00  AX  0   0 16
+  [17] .rodata           PROGBITS        0000000000402000 002000 00003a 00   A  0   0  4
+  [25] .data             PROGBITS        0000000000404008 003008 000014 00  WA  0   0  8
+  [26] .bss              NOBITS          000000000040401c 00301c 00000c 00  WA  0   0  4
+
+########## 5. 同一份源码，两份文件的 vaddr 差值 ##########
+PIE 的 .text sh_addr   = 
+非PIE 的 .text sh_addr = 
+入口点差值: 0x3ffff0
+
+########## 6. 运行时：PIE 连跑三次，地址每次都不同 ##########
+第 1 次:
+  &main     = 0x611eb7983149
+  &g_inited = 0x611eb7986010
+  &g_bss    = 0x611eb7986018
+第 2 次:
+  &main     = 0x63ccb8e49149
+  &g_inited = 0x63ccb8e4c010
+  &g_bss    = 0x63ccb8e4c018
+第 3 次:
+  &main     = 0x59f206317149
+  &g_inited = 0x59f20631a010
+  &g_bss    = 0x59f20631a018
+
+########## 7. 关掉 ASLR 再跑（setarch -R） ##########
+  &main     = 0x555555555149
+  &g_inited = 0x555555558010
+  &g_bss    = 0x555555558018
+
+########## 8. dl_iterate_phdr：文件 vaddr + bias = 实际地址 ##########
+--- 跑 PIE 版 ---
+dlpi_addr (load_bias) = 0x5df7848fc000   名字="(主程序)"
+  PT_LOAD[2] 文件里 vaddr=0x00000000  运行时实际=0x5df7848fc000  align=0x1000
+  PT_LOAD[3] 文件里 vaddr=0x00001000  运行时实际=0x5df7848fd000  align=0x1000
+  PT_LOAD[4] 文件里 vaddr=0x00002000  运行时实际=0x5df7848fe000  align=0x1000
+  PT_LOAD[5] 文件里 vaddr=0x00003db0  运行时实际=0x5df7848ffdb0  align=0x1000
+--- 跑非 PIE 版 ---
+dlpi_addr (load_bias) = 0x000000000000   名字="(主程序)"
+  PT_LOAD[2] 文件里 vaddr=0x00400000  运行时实际=0x000000400000  align=0x1000
+  PT_LOAD[3] 文件里 vaddr=0x00401000  运行时实际=0x000000401000  align=0x1000
+  PT_LOAD[4] 文件里 vaddr=0x00402000  运行时实际=0x000000402000  align=0x1000
+  PT_LOAD[5] 文件里 vaddr=0x00403df8  运行时实际=0x000000403df8  align=0x1000
+
+########## 9. 内核传给动态链接器的真实入口（AT_ENTRY 已含 bias） ##########
+AT_PHDR:              0x617335c5b040
+AT_PHENT:             56
+AT_BASE:              0x75d177a3f000
+AT_ENTRY:             0x617335c5c060
+
+########## 10. /proc/self/maps 里的实际映射 ##########
+main 的运行时地址: 0x5a746dc26149
+5c123aebe000-5c123aebf000 r--p 00000000 08:30 141220                     /root/pie_lab/mapsdemo
+5c123aebf000-5c123aec0000 r-xp 00001000 08:30 141220                     /root/pie_lab/mapsdemo
+5c123aec0000-5c123aec1000 r--p 00002000 08:30 141220                     /root/pie_lab/mapsdemo
+5c123aec1000-5c123aec2000 r--p 00002000 08:30 141220                     /root/pie_lab/mapsdemo
+5c123aec2000-5c123aec3000 rw-p 00003000 08:30 141220                     /root/pie_lab/mapsdemo
+5c124aac5000-5c124aae6000 rw-p 00000000 00:00 0                          [heap]
+=== PIE 的重定位表（前几条） ===
+
+Relocation section '.rela.dyn' at offset 0x550 contains 8 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000003db8  0000000000000008 R_X86_64_RELATIVE                         1140
+0000000000003dc0  0000000000000008 R_X86_64_RELATIVE                         1100
+0000000000004008  0000000000000008 R_X86_64_RELATIVE                         4008
+0000000000003fd8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000003fe0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fe8  0000000400000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003ff0  0000000500000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003ff8  0000000600000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+
+Relocation section '.rela.plt' at offset 0x610 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+
+=== 非 PIE 的重定位表 ===
+
+Relocation section '.rela.dyn' at offset 0x4b8 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000403fd8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000403fe0  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+
+Relocation section '.rela.plt' at offset 0x4e8 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+
+=== 动态段里的 FLAGS ===
+ 0x000000000000000c (INIT)               0x1000
+ 0x000000000000000d (FINI)               0x11b4
+ 0x0000000000000019 (INIT_ARRAY)         0x3db8
+ 0x000000000000001b (INIT_ARRAYSZ)       8 (bytes)
+ 0x000000000000001a (FINI_ARRAY)         0x3dc0

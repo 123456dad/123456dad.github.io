@@ -1,0 +1,200 @@
+########## 第 1 步  编译：同一份 demo.c，三种 -f 选项 ##########
+  demo_nopic.o     1632 字节
+  demo_pie.o       1632 字节
+  demo_pic.o       1664 字节
+
+########## 第 2 步  .o 里的重定位表：谁留下了绝对地址 ##########
+--- demo_nopic.o ---
+   0000000000000006  0000000400000002 R_X86_64_PC32          0000000000000000 counter - 4
+   000000000000000f  0000000400000002 R_X86_64_PC32          0000000000000000 counter - 4
+   000000000000001a  0000000600000002 R_X86_64_PC32          0000000000000000 local - 4
+   0000000000000024  000000060000000a R_X86_64_32            0000000000000000 local + 0
+   0000000000000020  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 0
+   0000000000000034  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 14
+   0000000000000048  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 1f
+--- demo_pie.o ---
+   0000000000000006  0000000400000002 R_X86_64_PC32          0000000000000000 counter - 4
+   000000000000000f  0000000400000002 R_X86_64_PC32          0000000000000000 counter - 4
+   000000000000001a  0000000600000002 R_X86_64_PC32          0000000000000000 local - 4
+   0000000000000026  0000000600000002 R_X86_64_PC32          0000000000000000 local - 4
+   0000000000000020  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 0
+   0000000000000034  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 14
+   0000000000000048  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 1f
+--- demo_pic.o ---
+   0000000000000007  000000050000002a R_X86_64_REX_GOTPCRELX 0000000000000000 counter - 4
+   000000000000001a  000000070000002a R_X86_64_REX_GOTPCRELX 0000000000000000 local - 4
+   0000000000000028  000000070000002a R_X86_64_REX_GOTPCRELX 0000000000000000 local - 4
+   0000000000000020  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 0
+   0000000000000034  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 13
+   0000000000000048  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 21
+
+########## 第 3 步  指令级差异：read_local() 的三种写法 ##########
+--- demo_nopic.o 的 read_local() ---
+   0000000000000014 <read_local>:
+     14:	endbr64
+     18:	mov    0x0(%rip),%eax        # 1e <read_local+0xa>
+   			1a: R_X86_64_PC32	local-0x4
+     1e:	ret
+--- demo_pie.o 的 read_local() ---
+   0000000000000014 <read_local>:
+     14:	endbr64
+     18:	mov    0x0(%rip),%eax        # 1e <read_local+0xa>
+   			1a: R_X86_64_PC32	local-0x4
+     1e:	ret
+--- demo_pic.o 的 read_local() ---
+   0000000000000013 <read_local>:
+     13:	endbr64
+     17:	mov    0x0(%rip),%rax        # 1e <read_local+0xb>
+   			1a: R_X86_64_REX_GOTPCRELX	local-0x4
+     1e:	mov    (%rax),%eax
+     20:	ret
+
+########## 第 4 步  链接：-pie / -no-pie / -shared 决定产物类型 ##########
+--- app_pie ---
+   Type:                              DYN (Position-Independent Executable file)
+   FLAGS_1: NOW PIE
+   PT_INTERP: 1
+--- app_exec ---
+   Type:                              EXEC (Executable file)
+   FLAGS_1: （无）
+   PT_INTERP: 1
+--- app_pic2pie ---
+   Type:                              DYN (Position-Independent Executable file)
+   FLAGS_1: NOW PIE
+   PT_INTERP: 1
+--- libdemo.so ---
+   Type:                              DYN (Shared object file)
+   FLAGS_1: （无）
+   PT_INTERP: 0
+
+########## 第 5 步  运行：PIE 每次换地址，非 PIE 永远不变 ##########
+--- ./app_pie 第 1 次 ---
+  bump()       = 1
+  read_local() = 7
+  addr_local() = 0x5b773119e010
+  &main        = 0x5b773119b174
+--- ./app_pie 第 2 次 ---
+  bump()       = 1
+  read_local() = 7
+  addr_local() = 0x578969673010
+  &main        = 0x578969670174
+--- ./app_exec 第 1 次 ---
+  bump()       = 1
+  read_local() = 7
+  addr_local() = 0x404018
+  &main        = 0x40115f
+--- ./app_exec 第 2 次 ---
+  bump()       = 1
+  read_local() = 7
+  addr_local() = 0x404018
+  &main        = 0x40115f
+
+########## 第 6 步  真正的分歧：符号抢占（gv 同时定义在主程序和库里） ##########
+/usr/bin/ld: /tmp/ccZWgg7B.o: warning: relocation against `gv' in read-only section `.text'
+/usr/bin/ld: /tmp/ccZWgg7B.o: relocation R_X86_64_PC32 against symbol `gv' can not be used when making a shared object; recompile with -fPIC
+/usr/bin/ld: final link failed: bad value
+collect2: error: ld returned 1 exit status
+/usr/bin/ld: cannot find -lg_pie: No such file or directory
+collect2: error: ld returned 1 exit status
+--- app1：库用 -fPIC 编译 ---
+  app 看到的 gv = 200
+  lib 读到的 gv = 200
+--- app2：库用 -fPIE 编译 ---
+/mnt/c/Users/Pengruoyu/AppData/Local/Temp/picdemo/demo.sh: line 101: ./app2: No such file or directory
+--- app3：库用 -fPIC -fno-semantic-interposition ---
+  app 看到的 gv = 200
+  lib 读到的 gv = 200
+
+--- 三个库里与 gv 相关的重定位 ---
+  [libg_pic.so]
+     0000000000003fc0  0000000500000006 R_X86_64_GLOB_DAT      0000000000004008 gv + 0
+  [libg_pie.so]
+readelf: Error: 'libg_pie.so': No such file
+  [libg_nsi.so]
+     0000000000003fc0  0000000500000006 R_X86_64_GLOB_DAT      0000000000004008 gv + 0
+
+########## 第 7 步  代价：-fPIC 编出来的可执行文件多花多少指令 ##########
+--- app_pie 的 read_local() ---
+   000000000000115d <read_local>:
+       115d:	endbr64
+       1161:	mov    0x2ea9(%rip),%eax        # 4010 <local>
+       1167:	ret
+--- app_pic2pie 的 read_local() ---
+   000000000000115c <read_local>:
+       115c:	endbr64
+       1160:	lea    0x2ea9(%rip),%rax        # 4010 <local>
+       1167:	mov    (%rax),%eax
+       1169:	ret
+--- .text 尺寸 ---
+   .text                 411    4192
+   .text                 413    4192
+
+########## 第 6 步（符号抢占，单独运行） ##########
+=== 6.1 用 -fPIE 编共享库，链接器是否接受？ ===
+  /usr/bin/ld: /tmp/ccmYtHfj.o: warning: relocation against `gv' in read-only section `.text'
+  /usr/bin/ld: /tmp/ccmYtHfj.o: relocation R_X86_64_PC32 against symbol `gv' can not be used when making a shared object; recompile with -fPIC
+  /usr/bin/ld: final link failed: bad value
+  collect2: error: ld returned 1 exit status
+  产物是否生成: 否
+
+=== 6.2 三种合法写法（都能生成 .so） ===
+  libg_pic.so   ok
+  libg_bsym.so  ok
+  libg_staticf.so ok
+
+=== 6.3 运行结果 ===
+--- app1：库普通 -fPIC 链接 ---
+  app 看到的 gv = 200
+  lib 读到的 gv = 200
+--- app2：库 -fPIC + -Bsymbolic 链接 ---
+  app 看到的 gv = 200
+  lib 读到的 gv = 100
+
+=== 6.4 app1（非 PIE）里的 COPY 重定位：谁抢了 gv ===
+
+=== 6.5 两个库访问 gv 的重定位对照 ===
+  [libg_pic.so]
+     0000000000003fc0  0000000500000006 R_X86_64_GLOB_DAT      0000000000004008 gv + 0
+  [libg_bsym.so]
+
+=== 6.6 两个库里 get_lib 的指令 ===
+  [libg_pic.so]
+     00000000000010f9 <get_lib>:
+         10f9:	endbr64
+         10fd:	push   %rbp
+         10fe:	mov    %rsp,%rbp
+         1101:	mov    0x2eb8(%rip),%rax        # 3fc0 <gv-0x48>
+         1108:	mov    (%rax),%eax
+         110a:	pop    %rbp
+         110b:	ret
+  [libg_bsym.so]
+     00000000000010f9 <get_lib>:
+         10f9:	endbr64
+         10fd:	push   %rbp
+         10fe:	mov    %rsp,%rbp
+         1101:	lea    0x2f00(%rip),%rax        # 4008 <gv>
+         1108:	mov    (%rax),%eax
+         110a:	pop    %rbp
+         110b:	ret
+
+=== app1 全部重定位 ===
+
+Relocation section '.rela.dyn' at offset 0x510 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000403fd8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000403fe0  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+
+Relocation section '.rela.plt' at offset 0x540 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000404000  0000000200000007 R_X86_64_JUMP_SLOT     0000000000000000 printf@GLIBC_2.2.5 + 0
+0000000000404008  0000000400000007 R_X86_64_JUMP_SLOT     0000000000000000 get_lib + 0
+
+=== app1 的 .text 里 gv 相关 ===
+     5: 0000000000404020     4 OBJECT  GLOBAL DEFAULT   25 gv
+    33: 0000000000404020     4 OBJECT  GLOBAL DEFAULT   25 gv
+
+=== 符号决议：两个 gv 分别在哪 ===
+     4: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND get_lib
+     5: 0000000000404020     4 OBJECT  GLOBAL DEFAULT   25 gv
+    28: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND get_lib
+    33: 0000000000404020     4 OBJECT  GLOBAL DEFAULT   25 gv

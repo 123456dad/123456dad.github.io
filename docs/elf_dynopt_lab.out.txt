@@ -1,0 +1,167 @@
+
+------------------------------------------------------------------------
+== 1. 编译期三个选项：-fno-pic / -fPIE / -fPIC ==
+------------------------------------------------------------------------
+  预定义宏：
+    -fno-pie  
+    -fPIE     __PIC__=2   __PIE__=2   
+    -fPIC     __PIC__=2   
+
+  gv 的重定位类型与 .text 大小：
+    -fno-pie  R_X86_64_PC32              .text=0x11
+    -fPIE     R_X86_64_PC32              .text=0x11
+    -fPIC     R_X86_64_REX_GOTPCRELX     .text=0x14
+
+  同一份 .o 换三种链接方式（看编译期假设能否被兑现）：
+    编译    链 .so    链 PIE    链 EXEC  
+    -fno-pie  FAIL       OK         OK         
+    -fPIE     FAIL       OK         OK         
+    -fPIC     OK         OK         OK         
+  注：-shared 会因 main 之外还有全局 gv 的 PC32 引用而拒收 -fno-pie/-fPIE 的 .o；
+      -fPIC 是唯一三种产物都能链的（假设最弱）。
+
+------------------------------------------------------------------------
+== 2. 链接期产物类型：-pie / -no-pie / -shared / -static / -static-pie ==
+------------------------------------------------------------------------
+  -no-pie       Type=EXEC  FLAGS_1=无        PT_INTERP=1
+  （默认）  Type=DYN   FLAGS_1=NOW PIE    PT_INTERP=1
+  -pie          Type=DYN   FLAGS_1=NOW PIE    PT_INTERP=1
+  -static       Type=EXEC  FLAGS_1=无        PT_INTERP=0
+  -static-pie   Type=DYN   FLAGS_1=NOW PIE    PT_INTERP=0
+
+------------------------------------------------------------------------
+== 3. -z now / -z lazy：BIND_NOW 标志与 GOT 布局 ==
+------------------------------------------------------------------------
+  n_now:
+    BIND_NOW   : 1
+    FLAGS_1    : NOW PIE 
+    .got       : 0x58
+    .got.plt   : （不存在，已并进 .got）
+    GLOB_DAT   : 5 条    JUMP_SLOT: 3 条
+    跑起来后   :     GOT[1]=0000000000000000  GOT[2]=0000000000000000
+  n_lazy:
+    BIND_NOW   : 0
+    FLAGS_1    : PIE 
+    .got       : 0x28
+    .got.plt   : 0x30
+    GLOB_DAT   : 5 条    JUMP_SLOT: 3 条
+    跑起来后   :     GOT[1]=00007e5f2fe772e0  GOT[2]=00007e5f2fe532f0
+
+  LD_BIND_NOW=1 强制立即绑定（程序本身还是懒绑定布局）：
+    n_lazy + LD_BIND_NOW=1 :     GOT[1]=0000000000000000  GOT[2]=0000000000000000
+
+------------------------------------------------------------------------
+== 4. -z relro / -z norelro：GNU_RELRO 段有无与大小 ==
+------------------------------------------------------------------------
+  -Wl,-z,relro               GNU_RELRO 有  BIND_NOW=1
+  -Wl,-z,norelro             GNU_RELRO 无  BIND_NOW=1
+  -Wl,-z,relro,-z,now        GNU_RELRO 有  BIND_NOW=1
+
+------------------------------------------------------------------------
+== 5. -Bsymbolic vs -Bsymbolic-functions：函数绑、数据不绑 ==
+------------------------------------------------------------------------
+  库         .got.plt  JUMP_SLOT   GLOB_DAT  
+  lib_d.so    0x20      1           5         
+  lib_b.so    0x18      0           4         
+  lib_bf.so   0x18      0           5         
+
+  call_fn（内部调 fn）与 read_gv（内部读 gv）的指令：
+  --- lib_d.so ---
+    0000000000001130 <call_fn>:
+        1134:	jmp    1050 <fn@plt>
+        1144:	mov    0x2e75(%rip),%rax        # 3fc0 <gv-0x50>
+        114b:	mov    (%rax),%eax
+  --- lib_b.so ---
+    0000000000001110 <call_fn>:
+        1114:	jmp    1100 <fn>
+        1124:	lea    0x2edd(%rip),%rax        # 4008 <gv>
+        112b:	mov    (%rax),%eax
+  --- lib_bf.so ---
+    0000000000001110 <call_fn>:
+        1114:	jmp    1100 <fn>
+        1124:	mov    0x2e95(%rip),%rax        # 3fc0 <gv-0x48>
+        112b:	mov    (%rax),%eax
+
+  抢占测试（libpre.so 同时提供 fn=999 和 gv=777）：
+    lib_d     正常      : call_fn(1)=101  read_gv()=100
+    lib_d     +PRELOAD  : call_fn(1)=999  read_gv()=777
+    lib_b     正常      : call_fn(1)=101  read_gv()=100
+    lib_b     +PRELOAD  : call_fn(1)=101  read_gv()=100
+    lib_bf    正常      : call_fn(1)=101  read_gv()=100
+    lib_bf    +PRELOAD  : call_fn(1)=778  read_gv()=777
+
+------------------------------------------------------------------------
+== 6. -fvisibility=hidden / -rdynamic：谁能被外面看见 ==
+------------------------------------------------------------------------
+  -fvisibility=hidden 后 .dynsym 里的导出：
+         5: 0000000000001110    10 FUNC    GLOBAL DEFAULT   10 exported_fn
+  （只剩显式标了 default 的；plain_fn/plain_var 变成 LOCAL，外部 dlsym 找不到）
+
+  ex_plain   .dynsym 里 helper 的条数: 0   .symtab: 1
+  ex_rdyn    .dynsym 里 helper 的条数: 1   .symtab: 2
+
+------------------------------------------------------------------------
+== 7. -Wl,--as-needed / --no-as-needed：DT_NEEDED 留几个 ==
+------------------------------------------------------------------------
+  --as-needed      DT_NEEDED: [libla.so] [libc.so.6] 
+  --no-as-needed   DT_NEEDED: [libla.so] [liblb.so] [libc.so.6] 
+
+------------------------------------------------------------------------
+== 8. -Wl,--enable-new-dtags / --disable-new-dtags：RUNPATH 还是 RPATH ==
+------------------------------------------------------------------------
+  --enable-new-dtags       (RUNPATH)
+  --disable-new-dtags      (RPATH)
+
+------------------------------------------------------------------------
+== 9. -Wl,-z,defs：库里留未定义符号是否报错 ==
+------------------------------------------------------------------------
+  不带 -z defs : 链接成功（未定义符号留到装载期）
+  带 -z defs   : 失败 —— undefined reference to `missing_fn'
+
+------------------------------------------------------------------------
+== 10. -Wl,-z,nocopyreloc：COPY 变成 GLOB_DAT ==
+------------------------------------------------------------------------
+  c_copy:
+    0000000000004010  0000000600000005 R_X86_64_COPY          0000000000004010 ext_g + 0
+        1068:	mov    0x2fa2(%rip),%edx        # 4010 <ext_g@@Base>
+  c_nocopy:
+    0000000000003ff0  0000000600000006 R_X86_64_GLOB_DAT      0000000000000000 ext_g + 0
+        1068:	mov    0x2f81(%rip),%rax        # 3ff0 <ext_g@Base>
+  跑一下确认两者都对：
+    c_copy   : ext_g=5
+    c_nocopy : ext_g=5
+
+------------------------------------------------------------------------
+== 11. -Wl,--hash-style=sysv / gnu / both：.hash 与 .gnu.hash ==
+------------------------------------------------------------------------
+  sysv   节: .hash                    DT: (HASH) 
+  gnu    节: .gnu.hash                DT: (GNU_HASH) 
+  both   节: .hash .gnu.hash          DT: (HASH) (GNU_HASH) 
+
+------------------------------------------------------------------------
+== 12. 运行期环境变量（实测输出） ==
+------------------------------------------------------------------------
+  LD_DEBUG=libs 看装载顺序：
+          1155:	find library=libc.so.6 [0]; searching
+          1155:	calling init: /lib64/ld-linux-x86-64.so.2
+          1155:	calling init: /lib/x86_64-linux-gnu/libc.so.6
+
+  LD_DEBUG=bindings 看符号绑定到谁（拿 lib_d + preload 举例）：
+          1159:	binding file /root/dynopt/lib_d.so [0] to /root/dynopt/libpre.so [0]: normal symbol `gv'
+          1159:	binding file /root/dynopt/lib_d.so [0] to /root/dynopt/libpre.so [0]: normal symbol `fn'
+
+  LD_TRACE_LOADED_OBJECTS=1（ldd 的实体）：
+    	linux-vdso.so.1 (0x00007ffff01a3000)
+    	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x000074633a000000)
+    	/lib64/ld-linux-x86-64.so.2 (0x000074633a36d000)
+
+------------------------------------------------------------------------
+== 13. 同一份源码，四种产物的关键差异 ==
+------------------------------------------------------------------------
+  链接选项           Type   FLAGS_1    JUMP_SLOT  main 地址 
+  -no-pie                EXEC   无        3          0x0000000000401090
+  （默认）           DYN    NOW PIE    3          0x00000000000010a0
+  -pie                   DYN    NOW PIE    3          0x00000000000010a0
+  -pie -Wl,-z,now        DYN    NOW PIE    3          0x00000000000010a0
+
+== 全部完成 ==

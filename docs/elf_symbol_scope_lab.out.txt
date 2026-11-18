@@ -1,0 +1,197 @@
+
+===================================================================
+## 0. 环境
+===================================================================
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+-- 什么都不给时，编译器默认定义哪个宏 --
+  （默认）   #define __PIC__ 2 #define __PIE__ 2 
+-- 系统自带可执行文件的类型 --
+  DYN (Position-Independent Executable file)
+
+===================================================================
+## A. -fPIE / -fPIC 是编译选项，产物是 .o，不是可执行文件
+===================================================================
+-- 命令里只有 -c，没有 -pie --
+  gcc -fPIE -c                           成功
+  gcc -fPIC -c                           成功
+  gcc -fno-pie -c                        成功
+
+-- 三个 .o 的类型完全一样 --
+  t_pie.o:   ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), not stripped
+  t_pic.o:   ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), not stripped
+  t_nopie.o: ELF 64-bit LSB relocatable, x86-64, version 1 (SYSV), not stripped
+
+-- 对全局变量 gv 的重定位，三者分道扬镳 --
+  t_pie.o      R_X86_64_PC32 
+  t_pic.o      R_X86_64_REX_GOTPCRELX 
+  t_nopie.o    R_X86_64_PC32 
+
+-- 对函数 fa 的调用重定位，三者一模一样，都叫 PLT32 --
+  t_pie.o      R_X86_64_PLT32
+  t_pic.o      R_X86_64_PLT32
+  t_nopie.o    R_X86_64_PLT32
+
+-- 编译期就定义了不同的宏 --
+  -fno-pie   
+  -fPIE      #define __PIC__ 2 #define __PIE__ 2 
+  -fPIC      #define __PIC__ 2 
+
+===================================================================
+## B. 同一份 -fPIE 的 .o，链成三种产物
+===================================================================
+-- 链成 PIE --
+  gcc -pie                               成功
+     DYN (Position-Independent Executable file)
+
+-- 链成非 PIE 可执行文件 --
+  gcc -no-pie                            成功
+     EXEC (Executable file) 
+
+-- 链成共享库 --
+  gcc -shared                            失败
+     /usr/bin/ld: t_pie.o: warning: relocation against `gv' in read-only section `.text.startup'
+     /usr/bin/ld: t_pie.o: relocation R_X86_64_PC32 against symbol `gv' can not be used when making a shared object; recompile with -fPIC
+     /usr/bin/ld: final link failed: bad value
+
+===================================================================
+## C. 同一份 -fPIC 的 .o，链成三种产物：全部成功
+===================================================================
+  gcc -fPIC -c 后 -pie                  成功 DYN
+  gcc -fPIC -c 后 -no-pie               成功 EXEC
+  gcc -fPIC -c 后 -shared               成功 DYN
+
+===================================================================
+## D. .o 阶段还剩什么：可重定位的绝对地址 vs 已算死的偏移
+===================================================================
+-- 数据段里存指针：这是一个绝对值，但有重定位记录 --
+  -fno-pie   R_X86_64_64
+  -fPIE      R_X86_64_64
+  -fPIC      R_X86_64_64
+  三种编法都是 R_X86_64_64（64 位绝对地址），链接器都能改写
+
+-- 既然有重定位记录，链成 PIE 全都成功 --
+  -fno-pie   成功
+  -fPIE      成功
+  -fPIC      成功
+
+-- PIE 里那条绝对地址变成了 RELATIVE，装载时加 bias --
+  0000000000003df0  0000000000000008 R_X86_64_RELATIVE                         1130
+  0000000000003df8  0000000000000008 R_X86_64_RELATIVE                         10f0
+  0000000000004008  0000000000000008 R_X86_64_RELATIVE                         4008
+
+===================================================================
+## E. -fPIE -pie 与 -fPIE -no-pie 的产物差异
+===================================================================
+-- p_pie --
+   Type     : DYN (Position-Independent Executable
+   PT_INTERP: 1
+   FLAGS_1  : NOW PIE
+   重定位条数: 8
+   main 地址 : 0000000000001040
+-- p_exec --
+   Type     : EXEC (Executable file)
+   PT_INTERP: 1
+   FLAGS_1  : （无）
+   重定位条数: 2
+   main 地址 : 0000000000401020
+
+===================================================================
+## F. 失败的原因是「符号归属」，不是「位置无关」
+===================================================================
+-- 把 gv 改成 static：同样 -fPIE，链 .so 立刻成功 --
+  -fPIE 下 sv 的重定位              （无重定位，直接相对）
+  -fPIE 的 loc.o 链成 .so             成功
+
+  同一个 -fPIE，只有全局符号才失败，static 完全没事。
+  所以链接器拒绝的不是「相对地址」，是「相对一个归属未定的符号」。
+
+-- 反过来：-fno-pie 在 x86-64 上也能链成 PIE --
+  -fno-pie 的 .o 链成 PIE             成功（原书 i386 时代会失败）
+  因为 x86-64 的 -fno-pie 仍用 RIP 相对（PC32 重定位），
+  和 -fPIE 的差别只剩「敢不敢假设符号归属」，而链接器还能改。
+
+===================================================================
+## G. -Bsymbolic 之后，那一格 GOT 还在吗
+===================================================================
+-- libdef.so --
+   fn 的地址        : 0000000000001120
+   inner_call 里怎么调 fn:
+         1134:	jmp    1050 <fn@plt>
+   重定位表里的 fn  : 
+     0000000000004000  0000000600000007 R_X86_64_JUMP_SLOT     0000000000001120 fn + 0
+   .got / .got.plt 尺寸:
+     .got      0x000020 字节
+     .got.plt  0x000020 字节
+
+-- libsym.so --
+   fn 的地址        : 0000000000001100
+   inner_call 里怎么调 fn:
+         1114:	jmp    1100 <fn>
+   重定位表里的 fn  : （一条都没有）
+   .got / .got.plt 尺寸:
+     .got      0x000020 字节
+     .got.plt  0x000018 字节
+
+  默认：0x20 字节的 .got.plt = 3 个保留槽 + fn 一槽，槽里有 JUMP_SLOT 重定位
+  -Bsymbolic：0x18 字节 = 只剩 3 个保留槽，fn 的槽根本没被创建
+
+===================================================================
+## H. 两个 .so 定义同名函数：谁生效
+===================================================================
+-- 链接顺序 --la --lb（libb 是默认编法）--
+   [liba.so]
+   [libb.so]
+   [libc.so.6]
+   运行结果: foo()=1  a_call()=1  b_call()=1
+
+-- 链接顺序 --lb --la --
+   [libb.so]
+   [liba.so]
+   [libc.so.6]
+   运行结果: foo()=2  a_call()=2  b_call()=2
+
+-- libb 换成 -Bsymbolic 版（libbs）--
+   运行结果: foo()=1  a_call()=1  b_call()=2
+
+-- 两份 foo 的代码都在内存里，地址还恰好一样 --
+   liba.so 的 foo: 0000000000001120
+   libb.so 的 foo: 0000000000001120
+   区别只在「谁的那一格 GOT 被填上」
+
+===================================================================
+## I. LD_DEBUG 看绑定过程
+===================================================================
+-- app_ab：libb 内部调自己的 foo，被解析到了 liba --
+         916:	binding file ./app_ab [0] to /root/symscope/liba.so [0]: normal symbol `foo'
+         916:	binding file /root/symscope/libb.so [0] to /root/symscope/liba.so [0]: normal symbol `foo'
+         916:	binding file /root/symscope/liba.so [0] to /root/symscope/liba.so [0]: normal symbol `foo'
+
+-- app_as：libbs 内部不再参与全局查找，只看得到主程序那一处 --
+         919:	binding file ./app_as [0] to /root/symscope/liba.so [0]: normal symbol `foo'
+         919:	binding file /root/symscope/liba.so [0] to /root/symscope/liba.so [0]: normal symbol `foo'
+
+===================================================================
+## J. dlopen 各自取各自的符号
+===================================================================
+  liba 的 foo = 1
+  libb 的 foo = 2
+
+  两份定义在符号表里共存，只在「全局查找链」上才分先后
+
+===================================================================
+## 汇总
+===================================================================
+  编译期（-fPIE / -fPIC）：决定生成什么代码，只管假设有多强
+  链接期（-pie / -no-pie / -shared）：决定产物是哪种 ELF 类型
+
+  能不能链成功 = 编译期的假设 是否被 链接期的产物 接受
+
+    选项        编译期假设                     能链成
+    -fno-pie    地址写死                        ET_EXEC（x86-64 上 PIE 也行）
+    -fPIE       符号归属已定（我就是老大）      PIE 或 ET_EXEC，不能 .so
+    -fPIC       什么都不假设                   全部可以
+
+  越往下越保守，代码越多；越往上越快，适用面越窄。
+
+done. 工作目录: /root/symscope

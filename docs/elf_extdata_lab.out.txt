@@ -1,0 +1,63 @@
+==== 0. 环境 ====
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+
+==== 1. libext.so 里的 ext_g 在哪 ====
+0000000000001100 T ext_f
+0000000000004008 D ext_g
+
+==== 2. 默认：-fPIE -pie（copy relocation）====
+
+--- gcc -fPIE -pie -o app_copy ---
+  [main 里访问 ext_g 的那条指令]
+        108d:	call   1060 <ext_f@plt>
+        1098:	mov    0x2f7a(%rip),%edx        # 4018 <ext_g@@Base>
+  [重定位表里与 ext_g 有关的条目]
+    0000000000004018  0000000700000005 R_X86_64_COPY          0000000000004018 ext_g + 0
+  [ext_g 这个符号在本文件里的位置]
+         7: 0000000000004018     4 OBJECT  GLOBAL DEFAULT   26 ext_g
+        36: 0000000000004018     4 OBJECT  GLOBAL DEFAULT   26 ext_g
+
+==== 3. -fPIE -pie -z nocopyreloc（被拒绝的写法）====
+
+--- gcc -fPIE -pie -Wl,-z,nocopyreloc -o app_nocopy_pie ---
+    /usr/bin/ld: /tmp/ccvP6SlR.o: warning: relocation against `ext_g' in read-only section `.text.startup'
+    /usr/bin/ld: warning: creating DT_TEXTREL in a PIE
+  [main 里访问 ext_g 的那条指令]
+        108d:	call   1060 <ext_f@plt>
+  [重定位表里与 ext_g 有关的条目]
+    000000000000109a  0000000700000002 R_X86_64_PC32          0000000000000000 ext_g - 4
+  [ext_g 这个符号在本文件里的位置]
+         7: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND ext_g
+        36: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND ext_g
+
+==== 4. -fPIC -pie -z nocopyreloc（真走 GOT）====
+
+--- gcc -fPIC -pie -Wl,-z,nocopyreloc -o app_nocopy_pic ---
+  [main 里访问 ext_g 的那条指令]
+        108d:	call   1060 <ext_f@plt>
+        10aa:	mov    0x2f3f(%rip),%rax        # 3ff0 <ext_g@Base>
+  [重定位表里与 ext_g 有关的条目]
+    0000000000003ff0  0000000700000006 R_X86_64_GLOB_DAT      0000000000000000 ext_g + 0
+  [ext_g 这个符号在本文件里的位置]
+         7: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND ext_g
+        36: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND ext_g
+
+==== 5. 三个能跑的程序输出 ====
+  app_copy         ext_g=7 local_g=100 ext_f(1)=2
+  app_nocopy_pie   ./app_nocopy_pie: Symbol `ext_g' causes overflow in R_X86_64_PC32 relocation
+/root/extd.sh: line 64:   714 Segmentation fault      (core dumped) ./"$f"
+  app_nocopy_pic   ext_g=7 local_g=100 ext_f(1)=2
+
+==== 6. 三者 .bss 里有没有 ext_g 的副本 ====
+  app_copy         bss at 0000000000004018 size 000008
+  app_nocopy_pie   bss at 0000000000004014 size 000004
+  app_nocopy_pic   bss at 0000000000004014 size 000004
+
+==== 7. 三种写法的启动开销：(R_X86_64_COPY 条数 / GLOB_DAT 条数) ====
+  app_copy         COPY=1 GLOB_DAT=5
+  app_nocopy_pie   COPY=0 GLOB_DAT=5
+  app_nocopy_pic   COPY=0 GLOB_DAT=6
+
+==== 完成 ====
+目录: /root/extdata

@@ -1,0 +1,116 @@
+
+==== A. static 数据真的是 RIP 相对（避免常量折叠） ====
+0000000000000000 <use_static>:
+   0:	endbr64
+   4:	mov    0x0(%rip),%eax        # a <use_static+0xa>
+			6: R_X86_64_PC32	.data-0x4
+   a:	add    %edi,%eax
+   c:	mov    %eax,0x0(%rip)        # 12 <use_static+0x12>
+			e: R_X86_64_PC32	.data-0x4
+  12:	ret
+
+--- 链接成 .so 之后 ---
+0000000000001100 <use_static>:
+    1100:	endbr64
+    1104:	mov    0x2efe(%rip),%eax        # 4008 <sv>
+    110a:	add    %edi,%eax
+    110c:	mov    %eax,0x2ef6(%rip)        # 4008 <sv>
+    1112:	ret
+
+--- 与 -Bsymbolic 版本的全局变量写法并排（lea 取地址 vs mov 解引用）---
+0000000000001110 <use_global>:
+    1110:	endbr64
+    1114:	sub    $0x8,%rsp
+    1118:	call   1100 <fa>
+    111d:	lea    0x2ee4(%rip),%rdx        # 4008 <gv>
+    1124:	add    (%rdx),%eax
+    1126:	add    $0x8,%rsp
+    112a:	ret
+
+==== B. -Bsymbolic 的 call 是货真价实的 rel32（e8 + 4 字节偏移） ====
+0000000000001120 <use_global>:
+    1120:	f3 0f 1e fa          	endbr64
+    1124:	48 83 ec 08          	sub    $0x8,%rsp
+    1128:	e8 13 ff ff ff       	call   1040 <fa@plt>
+    112d:	48 8b 15 84 2e 00 00 	mov    0x2e84(%rip),%rdx        # 3fb8 <gv-0x50>
+    1134:	03 02                	add    (%rdx),%eax
+    1136:	48 83 c4 08          	add    $0x8,%rsp
+    113a:	c3                   	ret
+  ^ 默认：call fa@plt（跳桩）
+
+0000000000001110 <use_global>:
+    1110:	f3 0f 1e fa          	endbr64
+    1114:	48 83 ec 08          	sub    $0x8,%rsp
+    1118:	e8 e3 ff ff ff       	call   1100 <fa>
+    111d:	48 8d 15 e4 2e 00 00 	lea    0x2ee4(%rip),%rdx        # 4008 <gv>
+    1124:	03 02                	add    (%rdx),%eax
+    1126:	48 83 c4 08          	add    $0x8,%rsp
+    112a:	c3                   	ret
+  ^ -Bsymbolic：e8 直接算到 1100 <fa>
+
+==== C. 可执行文件引用 .so 里的数据：copy relocation ====
+--- app 的重定位表里有没有 COPY ---
+0000000000004010  0000000900000005 R_X86_64_COPY          0000000000004010 gv + 0
+
+--- app 自己符号表里的 gv（在 .bss 里分了一份）---
+  9: 0000000000004010     4 OBJECT  GLOBAL DEFAULT   26 gv
+  35: 0000000000004010     4 OBJECT  GLOBAL DEFAULT   26 gv
+  .got              PROGBITS        0000000000003fa0 002fa0 000060 08  WA  0   0  8
+  .bss              NOBITS          0000000000004010 003010 000008 00  WA  0   0  8
+
+--- .so 里 gv 的原始地址 ---
+  0000000000004008 D gv
+
+--- 对比：用 -fPIC（不是 -fPIE）编同一个 main.c ---
+0000000000000000 <main>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	push   %rbx
+   6:	sub    $0x8,%rsp
+   a:	call   f <main+0xf>
+			b: R_X86_64_PLT32	use_static-0x4
+   f:	mov    %eax,%ebp
+  11:	call   16 <main+0x16>
+			12: R_X86_64_PLT32	use_global-0x4
+  16:	mov    %eax,%ebx
+  18:	call   1d <main+0x1d>
+			19: R_X86_64_PLT32	fa-0x4
+  1d:	mov    %ebp,%r9d
+
+==== D. -mcmodel=large 下跨模块调用长什么样 ====
+  0000000000000019  000000050000001f R_X86_64_PLTOFF64      0000000000000000 fa + 0
+  000000000000002b  000000060000001b R_X86_64_GOT64         0000000000000000 gv + 0
+  0000000000000067  000000050000001b R_X86_64_GOT64         0000000000000000 fa + 0
+
+0000000000000000 <use_global>:
+   0:	endbr64
+   4:	movabs $0x0,%r11
+			6: R_X86_64_GOTPC64	_GLOBAL_OFFSET_TABLE_+0x2
+   e:	push   %r15
+  10:	lea    -0x13(%rip),%r15        # 4 <use_global+0x4>
+  17:	movabs $0x0,%rax
+			19: R_X86_64_PLTOFF64	fa
+  21:	add    %r11,%r15
+  24:	add    %r15,%rax
+  27:	call   *%rax
+  29:	movabs $0x0,%rdx
+			2b: R_X86_64_GOT64	gv
+  33:	mov    (%r15,%rdx,1),%rdx
+  37:	pop    %r15
+  39:	add    (%rdx),%eax
+  3b:	ret
+  3c:	nopl   0x0(%rax)
+
+
+==== E. 静态链接：多 .o 合并 + 全 local 绑定，call 一律 rel32 ====
+/usr/bin/ld: /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crt1.o: in function `_start':
+(.text+0x1b): undefined reference to `main'
+collect2: error: ld returned 1 exit status
+--- 静态链接后 suse ---
+objdump: 's_app': No such file
+
+--- 有没有 PLT 桩指向 sfa ---
+objdump: 's_app': No such file
+0
+== D. -mcmodel=large ==
+

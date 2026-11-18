@@ -32,7 +32,7 @@
 | [04. 静态链接.md](04.%20静态链接.md) | 第 4 章 | 空间与地址分配、符号解析与重定位、COMMON 块、C++ 重复代码消除与全局构造析构、ABI、静态库按需抽取、链接控制脚本、BFD 库 | 第 97–132 页 |
 | [05. Windows PE-COFF.md](05.%20Windows%20PE-COFF.md) | 第 5 章 | Windows 的 PE/COFF：与 ELF 的同源关系、COFF 目标文件结构（映像头/段表/段属性）、`.drectve` 与 `.debug$S`、COFF 符号表、PE 头（DOS 头、`IMAGE_NT_HEADERS`、Optional Header、数据目录） | 第 133–146 页 |
 | [06. 可执行文件的装载与进程.md](06.%20可执行文件的装载与进程.md) | 第 6 章 | 进程虚拟地址空间、覆盖装入与页映射、从 OS 角度看装载（建映射 + 页错误）、链接视图 vs 执行视图（Segment/VMA）、堆与栈、段地址对齐、栈初始化、Linux 装载 ELF 与 Windows PE 装载 | 第 149–177 页 |
-| [07. 动态链接.md](07.%20动态链接.md) | 第 7 章 | 动态链接动机与例子、地址无关代码 PIC（四类引用）、GOT/PLT 与延迟绑定、`.interp`/`.dynamic`/`.dynsym`/重定位表/auxv、动态链接器三步（自举、装载共享对象、重定位初始化）、dlopen 系列显式运行时链接 | 第 179–228 页 |
+| [07. 动态链接.md](07.%20动态链接.md) | 第 7 章 | 动态链接动机与例子、地址无关代码 PIC（四类引用 + `static`/本模块全局/模块外三分）、**copy relocation（外部变量被抄进 `.bss` 的原因与代价）**、GOT/PLT 与延迟绑定、`.interp`/`.dynamic`/`.dynsym`/重定位表/auxv、动态链接器三步（自举、装载共享对象、重定位初始化）、dlopen 系列显式运行时链接、**§7.8 编译/链接/装载三期选项速查（PIC·PIE·`-z now`·`-Bsymbolic` 家族·copy relocation·`--as-needed`·`LD_*` 环境变量）** | 第 179–228 页 |
 | [08. Linux 共享库的组织.md](08.%20Linux%20共享库的组织.md) | 第 8 章 | ABI 兼容与版本命名、SO-NAME 与 `NEEDED`、符号版本（版本脚本 / `.symver` / `.gnu.version*`）、系统路径与 `ld.so.cache`、六层查找顺序、`LD_LIBRARY_PATH`/`LD_PRELOAD`/`LD_DEBUG`、共享库创建/安装/`strip`、构造析构函数、`GROUP` 共享库脚本 | 第 229–248 页 |
 | [09. Windows 下的动态链接.md](09.%20Windows%20下的动态链接.md) | 第 9 章 | DLL 与 EXE 的关系（只差 `IMAGE_FILE_DLL` 一位）、基地址与 RVA、共享数据段、`dllexport`/`.def`/隐式与显式链接、导出表三数组（EAT/名字表/序号表）、导入表（描述符 + INT + IAT）、导出重定向、`dllimport` 与跳转桩、重定基址与 `.reloc`、序号、导入绑定、C++ 与 DLL 的 ABI 噩梦、DLL HELL 与 manifest/SxS | 第 249–279 页 |
 | [10. 内存.md](10.%20内存.md) | 第 10 章 | 虚拟地址空间与三段骗局、分段与分页、x86-64 四级页表、内存管理三层次、`/proc/self/maps` 实测布局、栈帧与红区、System V AMD64 调用惯例与返回值（sret）、栈溢出、`brk`/`mmap` 两条来路、`MMAP_THRESHOLD` 动态变化、chunk 头与 tcache/bins、`malloc` 上限、NT 堆对照、first-fit/位图/对象池/分离存储四种算法 | 第 283–316 页 |
@@ -89,6 +89,10 @@
 | `../elf_mem_lab.out.txt` | 上面脚本的完整输出（458 行、13 个小节），第 10 章里每个地址与数值都能在这里找到 |
 | `../elf_crt_lab.sh` | **第 11 章全套实验**（自动建 `~/crtlab`）：五个启动文件的大小、`Scrt1.o` 与已链接 `_start` 的两份反汇编、拦截 `__libc_start_main`（`init`/`fini`=NULL）、glibc 2.34 的 `csu` 符号计数、自写 `_start` 与 `-e main` 崩溃（139）、`.init_array` 指针内容与 `_GLOBAL__sub_I_`、`ctor` 优先级 101/102、跨单元构造析构与 `atexit` 顺序、TLS 四种模型的重定位与 `__tls_get_addr`、`errno` 双地址与 `strtok` 串台（`pthread_barrier` 强制交错）、`fread`→`read(3,...,4096)`、三种缓冲模式与 `stdbuf`、CRLF 原样返回 |
 | `../elf_crt_lab.out.txt` | 上面脚本的完整输出（359 行、13 个小节），第 11 章里每条反汇编、每个重定位类型都能在这里找到 |
+| `../elf_symbol_scope_lab.sh` | **第 7 章 §7.3.7 配套实验**（自动建 `~/symscope`）：`-fPIE`/`-fPIC`/`-fno-pie` 三种编译选项的宏与重定位对照、同一份 `.o` 分别链成 PIE/ET_EXEC/.so 的四组成败、`-fPIE` 编 `static` 变量后链 `.so` 成功（证明拒绝的是"符号归属"不是"位置无关"）、`-Bsymbolic` 把 `.got.plt` 从 0x20 缩到 0x18（那一槽根本没创建）、两个 `.so` 同名函数的三种链接顺序、`LD_DEBUG=bindings` 的绑定记录、`dlopen` + `RTLD_LOCAL` 各自取各自的符号 |
+| `../elf_symbol_scope_lab.out.txt` | 上面脚本的完整输出（197 行、10 个小节），§7.3.7 与「PIE/PIC 的分界」里每个数字都能在这里找到 |
+| `../elf_dynopt_lab.sh` | **第 7 章 §7.8 全套实验**（自动建 `~/dynopt`，13 个小节）：三种 `-f` 选项的宏/重定位/`.text`/四组链接成败、`-fpic` 与 `-fPIC` 产物 md5 相同、五种链接方式的 `Type`+`FLAGS_1`+`PT_INTERP`、`-z now` 让 `.got` 从 `0x28+0x30` 合成 `0x58`（重定位条数不变）与 `GOT[1]/GOT[2]` 的 `0`/非 `0`、`-z relro`/`norelro` 的 `GNU_RELRO` 段、**`-Bsymbolic` vs `-Bsymbolic-functions` 的 `.got.plt`/`JUMP_SLOT`/`GLOB_DAT` 三方对比与抢占后的 `101·100 / 999·777 / 778·777`**、`-fno-semantic-interposition` 把 `fn` 内联、`-fvisibility=hidden` 与 `-rdynamic`、`--as-needed` 的 `DT_NEEDED` 2 条 vs 3 条、`--hash-style` 三种、`-z defs` 报错、`-z nocopyreloc` 的 `COPY→GLOB_DAT`、`LD_DEBUG`/`LD_TRACE_LOADED_OBJECTS` |
+| `../elf_dynopt_lab.out.txt` | 上面脚本的完整输出（167 行、13 个小节），§7.8 里每张对照表的数字都能在这里找到 |
 
 WSL 中执行：
 
@@ -99,6 +103,8 @@ cd /mnt/d/My_Desktop/书 && bash elf_plt_got.sh > elf_plt_got.out.txt 2>&1
 cd /mnt/d/My_Desktop/书 && bash elf_so_org.sh > elf_so_org.out.txt 2>&1
 cd /mnt/d/My_Desktop/书 && bash elf_mem_lab.sh > elf_mem_lab.out.txt 2>&1
 cd /mnt/d/My_Desktop/书 && bash elf_crt_lab.sh > elf_crt_lab.out.txt 2>&1
+cd /mnt/d/My_Desktop/书 && bash elf_symbol_scope_lab.sh > elf_symbol_scope_lab.out.txt 2>&1
+cd /mnt/d/My_Desktop/书 && bash elf_dynopt_lab.sh > elf_dynopt_lab.out.txt 2>&1
 ```
 
 第 9 章在 **Windows 侧**跑（用 MSVC 的 `cl`/`link`/`dumpbin`/`editbin`，脚本自己拼 `INCLUDE`/`LIB`，不需要 vcvars）：

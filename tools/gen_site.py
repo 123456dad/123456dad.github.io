@@ -60,16 +60,12 @@ SECTIONS = [
          title="RDMA 复习版", desc="按主题重排的六篇速通", icon="lightning-bolt"),
 ]
 
-# 根目录要一并发布的实验脚本 / 日志
-LAB_FILES = [
-    "elf_dynlab.sh", "elf_dynlab.out.txt",
-    "elf_symbol_priority.sh", "elf_symbol_priority.out.txt",
-    "elf_plt_got.sh", "elf_plt_got.out.txt",
-    "elf_so_org.sh", "elf_so_org.out.txt",
-    "elf_mem_lab.sh", "elf_mem_lab.out.txt",
-    "elf_crt_lab.sh", "elf_crt_lab.out.txt",
-    "pe_dll_lab.sh", "pe_dll_lab.out.txt",
-]
+# 根目录要一并发布的实验脚本 / 日志：自动收集，以后新增脚本不用再改这里
+LAB_FILES = sorted(
+    p.name
+    for p in SRC.iterdir()
+    if p.is_file() and (p.suffix == ".sh" or p.name.endswith(".out.txt"))
+)
 
 NAV_BEGIN = "# === NAV BEGIN（由 tools/gen_site.py 生成，勿手改）==="
 NAV_END = "# === NAV END ==="
@@ -111,7 +107,8 @@ def rewrite_links(text: str) -> str:
 
 def copy_md(src_file: Path, dst_dir: Path) -> Path:
     dst = dst_dir / ("index.md" if src_file.name.lower() == "readme.md" else src_file.name)
-    dst.write_text(rewrite_links(src_file.read_text(encoding="utf-8")), encoding="utf-8")
+    dst.write_text(rewrite_links(src_file.read_text(encoding="utf-8")),
+                   encoding="utf-8", newline="\n")
     return dst
 
 
@@ -147,7 +144,7 @@ def write_auto_index(section: dict, dst_dir: Path, md_files) -> None:
     ]
     for p in items:
         lines.append(f"- [{nav_label(p)}]({p.name})")
-    (dst_dir / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (dst_dir / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def count_chars(paths) -> int:
@@ -244,9 +241,11 @@ def build(check_only: bool = False) -> int:
 
     if not check_only:
         (DOCS / "index.md").write_text(
-            expand((ROOT / "home" / "index.md").read_text(encoding="utf-8")), encoding="utf-8")
+            expand((ROOT / "home" / "index.md").read_text(encoding="utf-8")),
+            encoding="utf-8", newline="\n")
         (DOCS / "about.md").write_text(
-            expand((ROOT / "home" / "about.md").read_text(encoding="utf-8")), encoding="utf-8")
+            expand((ROOT / "home" / "about.md").read_text(encoding="utf-8")),
+            encoding="utf-8", newline="\n")
 
     # ------------------------------------------------------------ nav
     lines = ["nav:", "  - 首页: index.md"]
@@ -268,7 +267,7 @@ def build(check_only: bool = False) -> int:
         cfg = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
         cfg = re.sub(rf"{re.escape(NAV_BEGIN)}.*?{re.escape(NAV_END)}",
                      f"{NAV_BEGIN}\n{nav_block}\n{NAV_END}", cfg, flags=re.S)
-        (ROOT / "mkdocs.yml").write_text(cfg, encoding="utf-8")
+        (ROOT / "mkdocs.yml").write_text(cfg, encoding="utf-8", newline="\n")
 
     print(f"· 分类 {len(groups)} 个，笔记目录 {len(SECTIONS)} 个")
     print(f"· 页面 {total_pages} 篇（其中正文章节 {total_chapters} 篇），约 {total_words} 万字，{total_images} 张本地图片")

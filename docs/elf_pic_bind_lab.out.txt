@@ -1,0 +1,252 @@
+
+==== 0. 环境 ====
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+GNU ld (GNU Binutils for Ubuntu) 2.42
+GNU C Library (Ubuntu GLIBC 2.39-0ubuntu8.9) stable release version 2.39.
+uname: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64
+
+==== 1. 两个 .o（-fPIC -O2）：编译器留下什么重定位 ====
+--- lib.o 的重定位（要看 gv 与 fa 的类型）---
+Relocation section '.rela.text' at offset 0x240 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000009  0000000400000004 R_X86_64_PLT32         0000000000000000 fa - 4
+0000000000000010  000000060000002a R_X86_64_REX_GOTPCRELX 0000000000000000 gv - 4
+0000000000000037  000000040000002a R_X86_64_REX_GOTPCRELX 0000000000000000 fa - 4
+Relocation section '.rela.eh_frame' at offset 0x288 contains 3 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000020  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 0
+0000000000000038  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 20
+000000000000004c  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 30
+
+--- lib.o 里三个函数的反汇编 ---
+0000000000000000 <use_global>:
+   0:	endbr64
+   4:	sub    $0x8,%rsp
+   8:	call   d <use_global+0xd>
+			9: R_X86_64_PLT32	fa-0x4
+   d:	mov    0x0(%rip),%rdx        # 14 <use_global+0x14>
+			10: R_X86_64_REX_GOTPCRELX	gv-0x4
+  14:	add    (%rdx),%eax
+  16:	add    $0x8,%rsp
+  1a:	ret
+  1b:	nopl   0x0(%rax,%rax,1)
+
+0000000000000020 <use_static>:
+  20:	endbr64
+  24:	mov    $0x190,%eax
+  29:	ret
+  2a:	nopw   0x0(%rax,%rax,1)
+
+0000000000000030 <addr_fa>:
+  30:	endbr64
+  34:	mov    0x0(%rip),%rax        # 3b <addr_fa+0xb>
+			37: R_X86_64_REX_GOTPCRELX	fa-0x4
+  3b:	ret
+
+==== 2. 两个 .o 链成一个 .so：.text 是合并后的一整段 ====
+.plt              PROGBITS        0000000000001020 001020 000010 10  AX  0   0 16
+.text             PROGBITS        0000000000001050 001050 00010c 00  AX  0   0 16
+.got              PROGBITS        0000000000003fb8 002fb8 000030 08  WA  0   0  8
+
+--- 合并后 fa / use_global / use_static 的最终地址 ---
+0000000000001110 T fa
+0000000000001120 T use_global
+0000000000001140 T use_static
+0000000000001150 T addr_fa
+
+--- use_global 反汇编：地址已定，但还是走 GOT / PLT ---
+0000000000001120 <use_global>:
+    1120:	endbr64
+    1124:	sub    $0x8,%rsp
+    1128:	call   1040 <fa@plt>
+    112d:	mov    0x2e84(%rip),%rdx        # 3fb8 <gv-0x50>
+    1134:	add    (%rdx),%eax
+    1136:	add    $0x8,%rsp
+    113a:	ret
+
+--- use_static 反汇编：static 数据直接 RIP 相对 ---
+0000000000001140 <use_static>:
+    1140:	endbr64
+    1144:	mov    $0x190,%eax
+    1149:	ret
+
+--- addr_fa 反汇编：取全局函数地址 = 取 GOT 项 ---
+0000000000001150 <addr_fa>:
+    1150:	endbr64
+    1154:	mov    0x2e7d(%rip),%rax        # 3fd8 <fa+0x2ec8>
+    115b:	ret
+
+--- 动态重定位表 ---
+0000000000003fb8  0000000600000006 R_X86_64_GLOB_DAT      0000000000004008 gv + 0
+0000000000003fd8  0000000700000006 R_X86_64_GLOB_DAT      0000000000001110 fa + 0
+
+==== 3. -Wl,-Bsymbolic：承认不会再被抢，链接器改写调用 ====
+0000000000001110 <use_global>:
+    1110:	endbr64
+    1114:	sub    $0x8,%rsp
+    1118:	call   1100 <fa>
+    111d:	lea    0x2ee4(%rip),%rdx        # 4008 <gv>
+    1124:	add    (%rdx),%eax
+    1126:	add    $0x8,%rsp
+    112a:	ret
+
+--- addr_fa 也变了 ---
+0000000000001140 <addr_fa>:
+    1140:	endbr64
+    1144:	lea    -0x4b(%rip),%rax        # 1100 <fa>
+    114b:	ret
+
+--- .text / .plt 尺寸对比 ---
+  默认     .plt              PROGBITS        0000000000001020 001020 000010 10  AX  0   0 16
+  默认     .text             PROGBITS        0000000000001050 001050 00010c 00  AX  0   0 16
+  -Bsymbolic .plt              PROGBITS        0000000000001020 001020 000010 10  AX  0   0 16
+  -Bsymbolic .text             PROGBITS        0000000000001040 001040 00010c 00  AX  0   0 16
+
+--- 重定位表还剩什么 ---
+  （gv / fa 的重定位全部消失）
+
+==== 4. -fvisibility=hidden：让符号从可抢占变成local，编译器直接假设 ====
+--- vis.o 反汇编（注意 gv3 / fa3 已是 local）---
+0000000000000010 <use3>:
+  10:	endbr64
+  14:	mov    0x0(%rip),%eax        # 1a <use3+0xa>
+			16: R_X86_64_PC32	gv3-0x4
+  1a:	add    $0x1,%eax
+  1d:	ret
+
+--- vis.o 符号表（gv3 / fa3 的绑定）---
+     3: 0000000000000000    10 FUNC    GLOBAL HIDDEN     1 fa3
+     4: 0000000000000010    14 FUNC    GLOBAL DEFAULT    1 use3
+     5: 0000000000000000     4 OBJECT  GLOBAL HIDDEN     3 gv3
+
+==== 5. 同一翻译单元内：-fno-semantic-interposition 能砍掉 PLT ====
+--- 默认 -fPIC ---
+0000000000000010 <use2>:
+  10:	endbr64
+  14:	sub    $0x8,%rsp
+  18:	call   1d <use2+0xd>
+			19: R_X86_64_PLT32	fa2-0x4
+  1d:	mov    0x0(%rip),%rdx        # 24 <use2+0x14>
+			20: R_X86_64_REX_GOTPCRELX	gv2-0x4
+  24:	add    (%rdx),%eax
+  26:	add    $0x8,%rsp
+  2a:	ret
+--- 加 -fno-semantic-interposition ---
+0000000000000010 <use2>:
+  10:	endbr64
+  14:	mov    0x0(%rip),%rax        # 1b <use2+0xb>
+			17: R_X86_64_REX_GOTPCRELX	gv2-0x4
+  1b:	mov    (%rax),%eax
+  1d:	add    $0x1,%eax
+  20:	ret
+
+==== 6. 跨 .o 时 -fno-semantic-interposition 无效（编译器看不到对方定义） ====
+--- lib_nsi.o 的 use_global（gv / fa 的定义在 a.c，编译器看不见）---
+0000000000000000 <use_global>:
+   0:	endbr64
+   4:	sub    $0x8,%rsp
+   8:	call   d <use_global+0xd>
+			9: R_X86_64_PLT32	fa-0x4
+   d:	mov    0x0(%rip),%rdx        # 14 <use_global+0x14>
+			10: R_X86_64_REX_GOTPCRELX	gv-0x4
+  14:	add    (%rdx),%eax
+  16:	add    $0x8,%rsp
+  1a:	ret
+  1b:	nopl   0x0(%rax,%rax,1)
+
+
+--- 换 -flto：链接期看到全部定义，能改写 ---
+0000000000001110 <use_global>:
+    1110:	endbr64
+    1114:	mov    0x2e9d(%rip),%rax        # 3fb8 <gv-0x50>
+    111b:	mov    (%rax),%eax
+    111d:	add    $0x1,%eax
+    1120:	ret
+
+==== 7. 主程序调用 .so：外部数据走 GOT，外部函数走 PLT ====
+--- main.o 反汇编（看 gv / fa 的取法）---
+0000000000000000 <main>:
+   0:	endbr64
+   4:	push   %rbp
+   5:	push   %rbx
+   6:	sub    $0x8,%rsp
+   a:	call   f <main+0xf>
+			b: R_X86_64_PLT32	use_static-0x4
+   f:	mov    %eax,%ebp
+  11:	call   16 <main+0x16>
+			12: R_X86_64_PLT32	use_global-0x4
+  16:	mov    %eax,%ebx
+  18:	call   1d <main+0x1d>
+			19: R_X86_64_PLT32	fa-0x4
+  1d:	mov    %ebp,%r9d
+  20:	mov    %ebx,%r8d
+  23:	mov    $0x2,%edi
+  28:	mov    0x0(%rip),%edx        # 2e <main+0x2e>
+			2a: R_X86_64_PC32	gv-0x4
+  2e:	mov    %eax,%ecx
+  30:	lea    0x0(%rip),%rsi        # 37 <main+0x37>
+			33: R_X86_64_PC32	.LC0-0x4
+  37:	xor    %eax,%eax
+  39:	call   3e <main+0x3e>
+			3a: R_X86_64_PLT32	__printf_chk-0x4
+  3e:	add    $0x8,%rsp
+  42:	xor    %eax,%eax
+  44:	pop    %rbx
+  45:	pop    %rbp
+  46:	ret
+
+--- 链接后 app 的 main ---
+00000000000010c0 <main>:
+    10c0:	endbr64
+    10c4:	push   %rbp
+    10c5:	push   %rbx
+    10c6:	sub    $0x8,%rsp
+    10ca:	call   10b0 <use_static@plt>
+    10cf:	mov    %eax,%ebp
+    10d1:	call   1080 <use_global@plt>
+    10d6:	mov    %eax,%ebx
+    10d8:	call   1090 <fa@plt>
+    10dd:	mov    %ebp,%r9d
+    10e0:	mov    %ebx,%r8d
+    10e3:	mov    $0x2,%edi
+    10e8:	mov    0x2f22(%rip),%edx        # 4010 <gv@@Base>
+    10ee:	mov    %eax,%ecx
+    10f0:	lea    0xf11(%rip),%rsi        # 2008 <_IO_stdin_used+0x8>
+    10f7:	xor    %eax,%eax
+    10f9:	call   10a0 <__printf_chk@plt>
+    10fe:	add    $0x8,%rsp
+    1102:	xor    %eax,%eax
+    1104:	pop    %rbx
+    1105:	pop    %rbp
+    1106:	ret
+
+--- 运行 ---
+gv=100 fa=1 use_global=101 use_static=400
+
+==== 8. -ffunction-sections 之后，output section 仍然是同一个 .text ====
+--- .o 阶段：每个函数各有自己的节 ---
+  .text             PROGBITS        0000000000000000 000040 000000 00  AX  0   0  1
+  .text.fa          PROGBITS        0000000000000000 000050 00000a 00  AX  0   0 16
+
+--- 链接后：全部并回一个 .text ---
+  .text             PROGBITS        0000000000001050 001050 00010c 00  AX  0   0 16
+
+--- 但仍走 PLT（合并 ≠ 允许本地绑定）---
+0000000000001120 <use_global>:
+    1120:	endbr64
+    1124:	sub    $0x8,%rsp
+    1128:	call   1040 <fa@plt>
+    112d:	mov    0x2e84(%rip),%rdx        # 3fb8 <gv-0x50>
+    1134:	add    (%rdx),%eax
+    1136:	add    $0x8,%rsp
+    113a:	ret
+
+==== 9. 相对跳转的射程：rel32 = ±2 GiB ====
+  e8/rel32 可编码范围: -2147483648 .. +2147483647 字节（约 ±2 GiB）
+  实测 .so 的 .text 大小:
+    .text = 00010c 字节
+
+--- -mcmodel=large 与 -fPIC 是否兼容 ---
+
+==== 完成 ====
+目录: /root/picbind

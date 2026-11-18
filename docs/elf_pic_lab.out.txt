@@ -1,0 +1,126 @@
+########## 1. .o 里的重定位：谁要经过 GOT ##########
+--- gcc -fno-pic ---
+			9: R_X86_64_PLT32	ext_fn-0x4
+			18: R_X86_64_PC32	gv-0x4
+			21: R_X86_64_PC32	gv-0x4
+			2b: R_X86_64_32	gv
+--- gcc -fPIE ---
+			9: R_X86_64_PLT32	ext_fn-0x4
+			18: R_X86_64_PC32	gv-0x4
+			21: R_X86_64_PC32	gv-0x4
+			2d: R_X86_64_PC32	gv-0x4
+--- gcc -fPIC ---
+			9: R_X86_64_PLT32	ext_fn-0x4
+			19: R_X86_64_REX_GOTPCRELX	gv-0x4
+			2c: R_X86_64_REX_GOTPCRELX	gv-0x4
+
+########## 2. bump() 的机器码：直接访问 vs 走 GOT ##########
+--- gcc -fno-pic ---
+0000000000000012 <bump>:
+12:	endbr64
+16:	mov    0x0(%rip),%eax        # 1c <bump+0xa>
+1c:	add    $0x1,%eax
+1f:	mov    %eax,0x0(%rip)        # 25 <bump+0x13>
+25:	ret
+--- gcc -fPIE ---
+0000000000000012 <bump>:
+12:	endbr64
+16:	mov    0x0(%rip),%eax        # 1c <bump+0xa>
+1c:	add    $0x1,%eax
+1f:	mov    %eax,0x0(%rip)        # 25 <bump+0x13>
+25:	ret
+--- gcc -fPIC ---
+0000000000000012 <bump>:
+12:	endbr64
+16:	mov    0x0(%rip),%rdx        # 1d <bump+0xb>
+1d:	mov    (%rdx),%eax
+1f:	add    $0x1,%eax
+22:	mov    %eax,(%rdx)
+24:	ret
+
+########## 3. call_ext()：调用外部函数的三条路径 ##########
+--- gcc -fno-pic ---
+0000000000000000 <call_ext>:
+0:	endbr64
+4:	sub    $0x8,%rsp
+8:	call   d <call_ext+0xd>
+d:	add    $0x8,%rsp
+11:	ret
+--- gcc -fPIE ---
+0000000000000000 <call_ext>:
+0:	endbr64
+4:	sub    $0x8,%rsp
+8:	call   d <call_ext+0xd>
+d:	add    $0x8,%rsp
+11:	ret
+--- gcc -fPIC ---
+0000000000000000 <call_ext>:
+0:	endbr64
+4:	sub    $0x8,%rsp
+8:	call   d <call_ext+0xd>
+d:	add    $0x8,%rsp
+11:	ret
+
+########## 4. 链成可执行文件：PIE 的标志位 ##########
+/usr/bin/ld: /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/Scrt1.o: in function `_start':
+(.text+0x1b): undefined reference to `main'
+collect2: error: ld returned 1 exit status
+/usr/bin/ld: /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crt1.o: in function `_start':
+(.text+0x1b): undefined reference to `main'
+collect2: error: ld returned 1 exit status
+--- a_pie ---
+readelf: Error: 'a_pie': No such file
+readelf: Error: 'a_pie': No such file
+--- a_exec ---
+readelf: Error: 'a_exec': No such file
+readelf: Error: 'a_exec': No such file
+
+########## 5. 同样 -fPIC 代码链成 .so 与链成可执行文件 ##########
+( .so 即使内容可用，DF_1_PIE 不会出现 )
+/usr/bin/ld: /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/Scrt1.o: in function `_start':
+(.text+0x1b): undefined reference to `main'
+readelf: Error: 'a_from_pic': No such file
+
+########## 6. 本机 gcc 的默认值 ##########
+--enable-default-pie
+########## 4. 可执行文件的类型与 PIE 标志 ##########
+--- a_pie ---
+  Type:                              DYN (Position-Independent Executable file)
+ 0x000000000000001e (FLAGS)              BIND_NOW
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+--- a_exec ---
+  Type:                              EXEC (Executable file)
+
+########## 5. 同一份 -fPIC 代码，两种产物 ##########
+--- libt.so ---
+  Type:                              DYN (Shared object file)
+  FLAGS_1 条数: 0  （PIE 标志不存在）
+--- a_from_pic（-fPIC 编译 + -pie 链接） ---
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+
+########## 6. 同样 -O1，-fPIE 与 -fPIC 生成的 bump() ##########
+--- a_pie2 ---
+000000000000115b <bump>:
+115b:	endbr64
+115f:	mov    0x2eab(%rip),%eax        # 4010 <gv>
+1165:	add    $0x1,%eax
+1168:	mov    %eax,0x2ea2(%rip)        # 4010 <gv>
+116e:	ret
+--- a_pic2 ---
+000000000000115b <bump>:
+115b:	endbr64
+115f:	lea    0x2eaa(%rip),%rdx        # 4010 <gv>
+1166:	mov    (%rdx),%eax
+1168:	add    $0x1,%eax
+116b:	mov    %eax,(%rdx)
+116d:	ret
+
+########## 7. 两份产物的 .text 与 .got 大小 ##########
+--- a_pie2 ---
+.text                 338    4192
+.got                   72   16312
+.data                  20   16384
+--- a_pic2 ---
+.text                 337    4192
+.got                   72   16312
+.data                  20   16384
