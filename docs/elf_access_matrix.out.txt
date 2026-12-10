@@ -1,0 +1,37 @@
+
+==== -fno-pie 的 .o 重定位表 ====
+Relocation section '.rela.text' at offset 0x2e0 contains 5 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000024  0000000800000004 R_X86_64_PLT32         000000000000000b in_fn - 4
+0000000000000029  0000000a00000004 R_X86_64_PLT32         0000000000000000 ext_fn - 4
+000000000000003f  0000000300000002 R_X86_64_PC32          0000000000000000 .data - 4
+0000000000000045  0000000700000002 R_X86_64_PC32          0000000000000004 in_gv - 4
+000000000000004d  0000000b00000002 R_X86_64_PC32          0000000000000000 ext_gv - 4
+
+.text 大小: 0x55
+
+==== -fPIE 的 .o 重定位表 ====
+Relocation section '.rela.text' at offset 0x2e0 contains 5 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000024  0000000800000004 R_X86_64_PLT32         000000000000000b in_fn - 4
+0000000000000029  0000000a00000004 R_X86_64_PLT32         0000000000000000 ext_fn - 4
+000000000000003f  0000000300000002 R_X86_64_PC32          0000000000000000 .data - 4
+0000000000000045  0000000700000002 R_X86_64_PC32          0000000000000004 in_gv - 4
+000000000000004d  0000000b00000002 R_X86_64_PC32          0000000000000000 ext_gv - 4
+
+.text 大小: 0x55
+
+==== -fPIC 的 .o 重定位表 ====
+Relocation section '.rela.text' at offset 0x318 contains 5 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000024  0000000800000004 R_X86_64_PLT32         000000000000000b in_fn - 4
+0000000000000029  0000000a00000004 R_X86_64_PLT32         0000000000000000 ext_fn - 4
+000000000000003f  0000000300000002 R_X86_64_PC32          0000000000000000 .data - 4
+0000000000000046  000000070000002a R_X86_64_REX_GOTPCRELX 0000000000000004 in_gv - 4
+0000000000000051  0000000c0000002a R_X86_64_REX_GOTPCRELX 0000000000000000 ext_gv - 4
+
+.text 大小: 0x5b
+
+==== md5：-fno-pie 与 -fPIE 是否逐字节同构 ====
+5ebf8bbdc9a63831be4872171f4423ab  t_fnopie.o
+5ebf8bbdc9a63831be4872171f4423ab  t_fPIE.o

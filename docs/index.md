@@ -9,7 +9,7 @@ hide:
 # 书 · 读书笔记
 
 <p>把读过的东西拆开、跑一遍、再写下来。<br>
-9 套书／专栏，78 篇，约 137 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
+12 套书／专栏，123 篇，约 211 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
 
 </div>
 
@@ -21,7 +21,7 @@ hide:
 
     ---
 
-    链接、装载与库 · 全章换 x86-64 实测 · **11** 篇
+    链接、装载与库 · 全章换 x86-64 实测 · **12** 篇
 
     [:octicons-arrow-right-24: 阅读](prog-self-cultivation/index.md)
 
@@ -32,6 +32,22 @@ hide:
     硬件软件接口 · RISC-V 版 · **1** 篇
 
     [:octicons-arrow-right-24: 阅读](cod-riscv/index.md)
+
+-   :material-transit-connection-variant:{ .lg .middle } __片上互连网络__
+
+    ---
+
+    拓扑 / 路由 / 流控 / 路由器微架构 · **9** 篇
+
+    [:octicons-arrow-right-24: 阅读](noc/index.md)
+
+-   :material-expansion-card:{ .lg .middle } __CUDA 与 GPU 架构__
+
+    ---
+
+    十代架构 → 编程模型 → 性能优化 · **1** 篇
+
+    [:octicons-arrow-right-24: 阅读](cuda/index.md)
 
 
 </div>
@@ -68,7 +84,7 @@ hide:
 
     ---
 
-    标识符与关键字，逐条对着标准核 · **1** 篇
+    标识符与关键字，逐条对着标准核 · **23** 篇
 
     [:octicons-arrow-right-24: 阅读](cppreference/index.md)
 
@@ -86,6 +102,14 @@ hide:
     DP / TP / PP / SP / CP / EP 到底谁是谁 · **9** 篇
 
     [:octicons-arrow-right-24: 阅读](llm-parallel/index.md)
+
+-   :material-speedometer:{ .lg .middle } __Inference Engineering__
+
+    ---
+
+    推理的三层栈 · 从瓶颈判据到生产部署 · **8** 篇
+
+    [:octicons-arrow-right-24: 阅读](inference-eng/index.md)
 
 
 </div>

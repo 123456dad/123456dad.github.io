@@ -112,6 +112,7 @@ nav:
   - 计算机系统:
       - 程序员的自我修养:
           - 总览: "prog-self-cultivation/index.md"
+          - 00 一页纸复习: "prog-self-cultivation/00. 一页纸复习.md"
           - 01 温故而知新: "prog-self-cultivation/01. 温故而知新.md"
           - 02 编译和链接: "prog-self-cultivation/02. 编译和链接.md"
           - 03 目标文件里有什么: "prog-self-cultivation/03. 目标文件里有什么.md"
@@ -126,6 +127,20 @@ nav:
       - 计算机组成与设计:
           - 总览: "cod-riscv/index.md"
           - 01 计算机抽象及相关技术: "cod-riscv/01. 计算机抽象及相关技术.md"
+      - 片上互连网络:
+          - 总览: "noc/index.md"
+          - 01 导论: "noc/01. 导论.md"
+          - 02 片上网络的系统架构接口: "noc/02. 片上网络的系统架构接口.md"
+          - 03 拓扑: "noc/03. 拓扑.md"
+          - 04 路由: "noc/04. 路由.md"
+          - 05 流控制: "noc/05. 流控制.md"
+          - 06 路由器微体系结构: "noc/06. 路由器微体系结构.md"
+          - 07 建模和评估: "noc/07. 建模和评估.md"
+          - 08 案例分析: "noc/08. 案例分析.md"
+          - 09 结论: "noc/09. 结论.md"
+      - CUDA 与 GPU 架构:
+          - 总览: "cuda/index.md"
+          - 0 架构基础: "cuda/0. 架构基础.md"
   - 编程语言:
       - C++20 高级编程:
           - 总览: "cpp20/index.md"
@@ -150,11 +165,33 @@ nav:
           - 02 变换与轨道: "eop/02. 变换与轨道.md"
       - cppreference 速查:
           - 总览: "cppreference/index.md"
-          - 标识符: "cppreference/标识符.md"
+          - 00 基础概念总览: "cppreference/00. 基础概念总览.md"
+          - 01 字符集、编码与注释: "cppreference/01. 字符集、编码与注释.md"
+          - 02 名字与标识符: "cppreference/02. 名字与标识符.md"
+          - 03 类型: "cppreference/03. 类型.md"
+          - 04 对象与对齐: "cppreference/04. 对象与对齐.md"
+          - 05 生命周期与临时对象: "cppreference/05. 生命周期与临时对象.md"
+          - 06 存储期、链接与 ODR: "cppreference/06. 存储期、链接与 ODR.md"
+          - 07 作用域与名字查找: "cppreference/07. 作用域与名字查找.md"
+          - 08 翻译阶段、main 与模块: "cppreference/08. 翻译阶段、main 与模块.md"
+          - 09 UB、as-if 与契约: "cppreference/09. UB、as-if 与契约.md"
+          - 10 内存模型与数据竞争: "cppreference/10. 内存模型与数据竞争.md"
+          - 11 表达式与值类别: "cppreference/11. 表达式与值类别.md"
+          - 12 运算符（一）：算术、逻辑、比较与位运算: "cppreference/12. 运算符（一）：算术、逻辑、比较与位运算.md"
+          - 13 运算符（二）：赋值、访问、调用与条件: "cppreference/13. 运算符（二）：赋值、访问、调用与条件.md"
+          - 14 类型转换: "cppreference/14. 类型转换.md"
+          - 15 new、delete 与字面量: "cppreference/15. new、delete 与字面量.md"
+          - 16 常量表达式: "cppreference/16. 常量表达式.md"
+          - 17 预处理: "cppreference/17. 预处理.md"
+          - 18 关键字: "cppreference/18. 关键字.md"
+          - 19 声明: "cppreference/19. 声明.md"
+          - 20 初始化: "cppreference/20. 初始化.md"
+          - 21 函数: "cppreference/21. 函数.md"
+          - 22 语句: "cppreference/22. 语句.md"
   - AI 与大模型:
       - 大模型并行训练:
           - 总览: "llm-parallel/index.md"
-          - 01 这些缩写根本不在同一个层级: "llm-parallel/01. 这些缩写根本不在同一个层级.md"
+          - 01 这十个缩写根本不在同一个层级: "llm-parallel/01. 这十个缩写根本不在同一个层级.md"
           - 02 DP 家族：DP、DDP、ZeRO 与 FSDP: "llm-parallel/02. DP 家族：DP、DDP、ZeRO 与 FSDP.md"
           - 03 TP 张量并行: "llm-parallel/03. TP 张量并行.md"
           - 04 PP 流水线并行: "llm-parallel/04. PP 流水线并行.md"
@@ -163,6 +200,16 @@ nav:
           - 07 EP 专家并行: "llm-parallel/07. EP 专家并行.md"
           - 08 PCP 与 DCP：推理侧的上下文并行: "llm-parallel/08. PCP 与 DCP：推理侧的上下文并行.md"
           - 09 组合、选型与踩坑清单: "llm-parallel/09. 组合、选型与踩坑清单.md"
+      - Inference Engineering:
+          - 总览: "inference-eng/index.md"
+          - 00 推理的三层栈: "inference-eng/00. 推理的三层栈.md"
+          - 01 前置条件：先定义“好”: "inference-eng/01. 前置条件：先定义“好”.md"
+          - 02 模型与瓶颈判据: "inference-eng/02. 模型与瓶颈判据.md"
+          - 03 硬件：算力、带宽与拓扑: "inference-eng/03. 硬件：算力、带宽与拓扑.md"
+          - 04 软件栈：从 CUDA 到 Dynamo: "inference-eng/04. 软件栈：从 CUDA 到 Dynamo.md"
+          - 05 五大技术：量化、投机、缓存、并行、分离: "inference-eng/05. 五大技术：量化、投机、缓存、并行、分离.md"
+          - 06 多模态：LLM 之外的五条路: "inference-eng/06. 多模态：LLM 之外的五条路.md"
+          - 07 生产：从容器到客户端: "inference-eng/07. 生产：从容器到客户端.md"
   - 高性能网络:
       - RDMA 杂谈:
           - 总览: "rdma/index.md"

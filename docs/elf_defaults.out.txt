@@ -1,0 +1,92 @@
+
+======== 1. 默认优化级别：不加 -O 就是 -O0 ========
+--- 不加任何 -O，__OPTIMIZE__ 定义了几次（0 = 未定义）---
+0
+--- 加 -O ---
+#define __OPTIMIZE__ 1
+--- -O 与 -O1 的优化开关是否完全一致（无输出=一致）---
+(identical)
+
+======== 2. 默认 PIC 状态：-fPIE 是开的 ========
+  -fPIC                       		[enabled]
+  -fPIE                       		[enabled]
+  -fpic                       		[disabled]
+  -fpie                       		[disabled]
+--- 默认宏 ---
+#define __PIC__ 2
+#define __PIE__ 2
+--- 坑：-Q --help=common 里 -fPIC 也显示 enabled，但它只是级别开关 ---
+--- 加 -fno-pie 后两个都灭 ---
+  -fPIC                       		[disabled]
+  -fPIE                       		[disabled]
+  -fpic                       		[disabled]
+  -fpie                       		[disabled]
+
+======== 3. 默认链接策略：-pie -z now -z relro ========
+--- spec 原文 ---
+%{static|shared|r:;!no-pie:-pie -z now}
+-z relro
+--- 默认产物的 ELF 头与动态标志 ---
+  Type:                              DYN (Position-Independent Executable file)
+ 0x000000006ffffffb (FLAGS_1)            Flags: NOW PIE
+--- 显式 -z lazy 后 NOW 消失 ---
+ 0x000000006ffffffb (FLAGS_1)            Flags: PIE
+
+======== 4. 默认 / -fPIE / -fno-pie：普通代码的 .o 完全相同 ========
+fd5b2f01c843cf5b7e40865b32f118a2  d.o
+fd5b2f01c843cf5b7e40865b32f118a2  p.o
+fd5b2f01c843cf5b7e40865b32f118a2  n.o
+
+======== 5. 反例：把地址当 32 位立即数时，-fno-pie 才不一样 ========
+1f164eb708c1e85a70a7db00a796d37a  a_nopie.o
+381af7dbff1cc46f2f261c39268cdb8d  a_fPIE.o
+5cb95656515e57ea0769731dfec0af92  a_fPIC.o
+--- -fno-pie：R_X86_64_32 ---
+0000000000000000 <addr_low>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	b8 00 00 00 00       	mov    $0x0,%eax
+			5: R_X86_64_32	gv
+   9:	c3                   	ret
+--- -fPIE：R_X86_64_PC32 ---
+0000000000000000 <addr_low>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	48 8d 05 00 00 00 00 	lea    0x0(%rip),%rax        # b <addr_low+0xb>
+			7: R_X86_64_PC32	gv-0x4
+   b:	c3                   	ret
+--- -fPIC：R_X86_64_GOTPCRELX ---
+0000000000000000 <addr_low>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	8b 05 00 00 00 00    	mov    0x0(%rip),%eax        # a <addr_low+0xa>
+			6: R_X86_64_GOTPCRELX	gv-0x4
+   a:	c3                   	ret
+
+======== 6. -fPIC 的 .o 链成 PIE：GOT 槽被放松成 lea ========
+--- 默认版 get() ---
+0000000000001129 <get>:
+    1129:	f3 0f 1e fa          	endbr64
+    112d:	55                   	push   %rbp
+    112e:	48 89 e5             	mov    %rsp,%rbp
+    1131:	8b 15 d9 2e 00 00    	mov    0x2ed9(%rip),%edx        # 4010 <gv>
+    1137:	8b 05 d7 2e 00 00    	mov    0x2ed7(%rip),%eax        # 4014 <sv>
+    113d:	01 d0                	add    %edx,%eax
+    113f:	5d                   	pop    %rbp
+--- -fPIC 版 get() ---
+0000000000001129 <get>:
+    1129:	f3 0f 1e fa          	endbr64
+    112d:	55                   	push   %rbp
+    112e:	48 89 e5             	mov    %rsp,%rbp
+    1131:	48 8d 05 d8 2e 00 00 	lea    0x2ed8(%rip),%rax        # 4010 <gv>
+    1138:	8b 10                	mov    (%rax),%edx
+    113a:	8b 05 d4 2e 00 00    	mov    0x2ed4(%rip),%eax        # 4014 <sv>
+    1140:	01 d0                	add    %edx,%eax
+--- -fPIC 版里还有没有 gv 的 GOT 重定位（应该没有）---
+(none)
+
+======== 7. -o 与 -O 的区别 ========
+--- -o 只决定输出文件名 ---
+-rwxr-xr-x 1 root root 15960 Nov 24 01:49 weird_name
+--- -O 不写数字等于 -O1 ---
+#define __OPTIMIZE__ 1
+--- 手滑成 -o2 会得到一个名叫 2 的文件 ---
+-rwxr-xr-x 1 root root 15960 Nov 24 01:49 2
+（文件 2 就是产物）

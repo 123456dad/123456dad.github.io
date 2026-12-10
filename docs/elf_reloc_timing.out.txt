@@ -1,0 +1,153 @@
+
+======== 1. .o    -- S=0，两类重定位都还在 ========
+
+Relocation section '.rela.text' at offset 0x1d8 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+000000000000000a  0000000300000002 R_X86_64_PC32          0000000000000000 gv - 4
+
+Relocation section '.rela.data.rel.local' at offset 0x1f0 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000300000001 R_X86_64_64            0000000000000000 gv + 0
+
+Relocation section '.rela.eh_frame' at offset 0x208 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000020  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 0
+0000000000000040  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 10
+
+======== 2. -no-pie 可执行 -- 链接期全部消解，.rela 里没有 gv ========
+
+Relocation section '.rela.dyn' at offset 0x478 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000403fd8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000403fe0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+--- .data: p 已是绝对地址 ---
+
+Hex dump of section '.data':
+  0x00404000 00000000 00000000 00000000 00000000 ................
+  0x00404010 07000000 00000000 10404000 00000000 .........@@.....
+
+--- 符号 ---
+    21: 0000000000404018     8 OBJECT  GLOBAL DEFAULT   22 p
+    28: 0000000000401106    16 FUNC    GLOBAL DEFAULT   12 get
+    33: 0000000000404010     4 OBJECT  GLOBAL DEFAULT   22 gv
+--- get() ---
+  40110b:	48 89 e5             	mov    %rsp,%rbp
+  40110e:	8b 05 fc 2e 00 00    	mov    0x2efc(%rip),%eax        # 404010 <gv>
+  401114:	5d                   	pop    %rbp
+  401115:	c3                   	ret
+
+Disassembly of section .fini:
+
+======== 3. -fPIC -pie -- 降级成 RELATIVE，符号名消失 ========
+
+Relocation section '.rela.dyn' at offset 0x530 contains 9 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000003df0  0000000000000008 R_X86_64_RELATIVE                         1120
+0000000000003df8  0000000000000008 R_X86_64_RELATIVE                         10e0
+0000000000004008  0000000000000008 R_X86_64_RELATIVE                         4008
+0000000000004018  0000000000000008 R_X86_64_RELATIVE                         4010
+0000000000003fd8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000003fe0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fe8  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003ff0  0000000400000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003ff8  0000000500000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+--- .data ---
+
+Hex dump of section '.data':
+  0x00004000 00000000 00000000 08400000 00000000 .........@......
+  0x00004010 07000000 00000000 10400000 00000000 .........@......
+
+--- get(): GOTPCRELX 被放松成 lea ---
+    1131:	48 8d 05 d8 2e 00 00 	lea    0x2ed8(%rip),%rax        # 4010 <gv>
+    1138:	8b 00                	mov    (%rax),%eax
+    113a:	5d                   	pop    %rbp
+    113b:	c3                   	ret
+
+Disassembly of section .fini:
+
+======== 4. -fPIC -shared -- 原样保留 R_X86_64_64 + GLOB_DAT ========
+0000000000003fc0  0000000600000006 R_X86_64_GLOB_DAT      0000000000004008 gv + 0
+0000000000004010  0000000600000001 R_X86_64_64            0000000000004008 gv + 0
+--- get(): 走 GOT ---
+    1101:	48 8b 05 b8 2e 00 00 	mov    0x2eb8(%rip),%rax        # 3fc0 <gv-0x48>
+    1108:	8b 00                	mov    (%rax),%eax
+    110a:	5d                   	pop    %rbp
+    110b:	c3                   	ret
+
+Disassembly of section .fini:
+
+======== 5. 跨模块 PC32：链 .so 直接报错 ========
+000000000000000a  0000000400000002 R_X86_64_PC32          0000000000000000 gv - 4
+/usr/bin/ld: /tmp/ccBFxsjf.o: warning: relocation against `gv' in read-only section `.text'
+/usr/bin/ld: /tmp/ccBFxsjf.o: relocation R_X86_64_PC32 against undefined symbol `gv' can not be used when making a shared object; recompile with -fPIC
+/usr/bin/ld: final link failed: bad value
+collect2: error: ld returned 1 exit status
+
+======== 6. 跨模块 PC32 链成非 PIE 可执行：COPY 把变量搬进来，PC32 又能算了 ========
+0000000000404018  0000000500000005 R_X86_64_COPY          0000000000404018 gv + 0
+--- 运行 ---
+get2=7 gv=7
+
+======== 7. 四种产物的完整重定位表：除了 p = &gv，还有哪些 ========
+--- m.o ---
+
+Relocation section '.rela.text' at offset 0x1d8 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+000000000000000a  0000000300000002 R_X86_64_PC32          0000000000000000 gv - 4
+
+Relocation section '.rela.data.rel.local' at offset 0x1f0 contains 1 entry:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000000  0000000300000001 R_X86_64_64            0000000000000000 gv + 0
+
+Relocation section '.rela.eh_frame' at offset 0x208 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000020  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 0
+0000000000000040  0000000200000002 R_X86_64_PC32          0000000000000000 .text + 10
+--- m_exec (-no-pie) ---
+
+Relocation section '.rela.dyn' at offset 0x478 contains 2 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000403fd8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000403fe0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+--- m_pie (-fPIC -pie) ---
+
+Relocation section '.rela.dyn' at offset 0x530 contains 9 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000003df0  0000000000000008 R_X86_64_RELATIVE                         1120
+0000000000003df8  0000000000000008 R_X86_64_RELATIVE                         10e0
+0000000000004008  0000000000000008 R_X86_64_RELATIVE                         4008
+0000000000004018  0000000000000008 R_X86_64_RELATIVE                         4010
+0000000000003fd8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __libc_start_main@GLIBC_2.34 + 0
+0000000000003fe0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fe8  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+0000000000003ff0  0000000400000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003ff8  0000000500000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize@GLIBC_2.2.5 + 0
+--- m.so (-fPIC -shared) ---
+
+Relocation section '.rela.dyn' at offset 0x468 contains 9 entries:
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000003e60  0000000000000008 R_X86_64_RELATIVE                         10f0
+0000000000003e68  0000000000000008 R_X86_64_RELATIVE                         10b0
+0000000000004000  0000000000000008 R_X86_64_RELATIVE                         4000
+0000000000003fc0  0000000600000006 R_X86_64_GLOB_DAT      0000000000004008 gv + 0
+0000000000004010  0000000600000001 R_X86_64_64            0000000000004008 gv + 0
+0000000000003fc8  0000000100000006 R_X86_64_GLOB_DAT      0000000000000000 __cxa_finalize + 0
+0000000000003fd0  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_registerTMCloneTable + 0
+0000000000003fd8  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 _ITM_deregisterTMCloneTable + 0
+0000000000003fe0  0000000400000006 R_X86_64_GLOB_DAT      0000000000000000 __gmon_start__ + 0
+--- m.so 里有几条 .rela.plt ---
+0
+--- m_exec 的 .plt 节（应该在，但只有 PLT0 或干脆没有）---
+  [20] .got              PROGBITS        0000000000403fd8 002fd8 000010 08  WA  0   0  8
+  [21] .got.plt          PROGBITS        0000000000403fe8 002fe8 000018 08  WA  0   0  8
+
+======== 8. 为什么没有 JUMP_SLOT：m.c 里一次函数调用都没有。加一句 printf 就有了 ========
+0000000000003fd0  0000000300000007 R_X86_64_JUMP_SLOT     0000000000000000 printf@GLIBC_2.2.5 + 0
+--- 节区：.plt / .plt.sec 冒出来了 ---
+  [11] .rela.plt         RELA            0000000000000628 000628 000018 18  AI  6  24  8
+  [13] .plt              PROGBITS        0000000000001020 001020 000020 10  AX  0   0 16
+  [14] .plt.got          PROGBITS        0000000000001040 001040 000010 10  AX  0   0 16
+  [15] .plt.sec          PROGBITS        0000000000001050 001050 000010 10  AX  0   0 16
+  [24] .got              PROGBITS        0000000000003fb8 002fb8 000048 08  WA  0   0  8
+--- 运行 ---
+gv=7

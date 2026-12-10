@@ -1,0 +1,166 @@
+############ [1] 体积与节区：默认 vs -fno-plt ############
+   text	   data	    bss	    dec	    hex	filename
+   1343	    584	      8	   1935	    78f	a_plt
+   1184	    520	      8	   1712	    6b0	a_noplt
+
+[a_plt]
+  .rela.dyn    0x000030
+  .rela.plt    0x000030
+  .plt         0x000030
+  .plt.sec     0x000020
+  .got         0x000010
+  .got.plt     0x000028
+[a_noplt]
+  .rela.dyn    0x000060
+  .got         0x000020
+  .got.plt     0x000018
+
+############ [2] 默认版：直接调用 vs 取地址后调用 ############
+--- direct() ---
+00000000004011b0 <direct>:
+  4011b0:	endbr64
+  4011b4:	sub    $0x8,%rsp
+  4011b8:	mov    $0x3,%edi
+  4011bd:	call   401050 <ext_fn@plt>
+  4011c2:	add    $0x8,%rsp
+  4011c6:	add    $0x6,%eax
+  4011c9:	ret
+
+--- take_addr() ---
+00000000004011a0 <take_addr>:
+  4011a0:	endbr64
+  4011a4:	mov    $0x18,%eax
+  4011a9:	ret
+  4011aa:	nopw   0x0(%rax,%rax,1)
+
+
+############ [3] -fno-plt 版：同样两段 ############
+--- direct() ---
+0000000000401160 <direct>:
+  401160:	endbr64
+  401164:	sub    $0x8,%rsp
+  401168:	mov    $0x3,%edi
+  40116d:	call   *0x2e65(%rip)        # 403fd8 <ext_fn@Base>
+  401173:	add    $0x8,%rsp
+  401177:	add    $0x6,%eax
+  40117a:	ret
+
+--- take_addr() ---
+0000000000401150 <take_addr>:
+  401150:	endbr64
+  401154:	mov    $0x18,%eax
+  401159:	ret
+  40115a:	nopw   0x0(%rax,%rax,1)
+
+
+############ [4] 重定位类型：JUMP_SLOT -> GLOB_DAT ############
+[a_plt]
+  R_X86_64_GLOB_DAT              __libc_start_main@GLIBC_2.34
+  R_X86_64_GLOB_DAT              __gmon_start__
+  R_X86_64_JUMP_SLOT             ext_fn
+  R_X86_64_JUMP_SLOT             __printf_chk@GLIBC_2.3.4
+[a_noplt]
+  R_X86_64_GLOB_DAT              __libc_start_main@GLIBC_2.34
+  R_X86_64_GLOB_DAT              __gmon_start__
+  R_X86_64_GLOB_DAT              ext_fn
+  R_X86_64_GLOB_DAT              __printf_chk@GLIBC_2.3.4
+
+############ [5] 取地址 与 直接调用 互不影响 ############
+=== 非 PIE（-fno-pie -no-pie）===
+--- 默认：addr_case ---
+0000000000401190 <addr_case>:
+  401190:	endbr64
+  401194:	movq   $0x401050,0x2e89(%rip)        # 404028 <fp>
+  40119f:	mov    $0x1,%edi
+  4011a4:	mov    0x2e7d(%rip),%rax        # 404028 <fp>
+  4011ab:	jmp    *%rax
+  4011ad:	nopl   (%rax)
+
+--- 默认：direct_case ---
+00000000004011b0 <direct_case>:
+  4011b0:	endbr64
+  4011b4:	mov    $0x2,%edi
+  4011b9:	jmp    401050 <ext_fn@plt>
+
+--- 默认：ext_fn 重定位 ---
+0000000000404000  0000000400000007 R_X86_64_JUMP_SLOT     0000000000401050 ext_fn + 0
+--- -fno-plt：addr_case ---
+0000000000401140 <addr_case>:
+  401140:	endbr64
+  401144:	mov    0x2e8d(%rip),%rax        # 403fd8 <ext_fn@Base>
+  40114b:	mov    $0x1,%edi
+  401150:	mov    %rax,0x2ec1(%rip)        # 404018 <fp>
+  401157:	mov    0x2eba(%rip),%rax        # 404018 <fp>
+  40115e:	jmp    *%rax
+
+--- -fno-plt：direct_case ---
+0000000000401160 <direct_case>:
+  401160:	endbr64
+  401164:	mov    $0x2,%edi
+  401169:	jmp    *0x2e69(%rip)        # 403fd8 <ext_fn@Base>
+
+--- -fno-plt：ext_fn 重定位 ---
+0000000000403fd8  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 ext_fn + 0
+
+=== 同一份源码编成 PIE：取地址直接读 GOT，没有桩地址错位 ===
+0000000000001190 <addr_case>:
+    1190:	endbr64
+    1194:	mov    0x2e4d(%rip),%rax        # 3fe8 <ext_fn@Base>
+    119b:	mov    $0x1,%edi
+    11a0:	mov    %rax,0x2e71(%rip)        # 4018 <fp>
+    11a7:	mov    0x2e6a(%rip),%rax        # 4018 <fp>
+    11ae:	jmp    *%rax
+
+00000000000011b0 <direct_case>:
+    11b0:	endbr64
+    11b4:	mov    $0x2,%edi
+    11b9:	jmp    1040 <ext_fn@plt>
+
+
+############ [6] __attribute__((noplt)) 的作用范围 ############
+--- 带 noplt 声明：三处 puts 全走 GOT ---
+  401113:	call   *0x2ebf(%rip)        # 403fd8 <puts@GLIBC_2.2.5>
+  40112b:	call   *0x2ea7(%rip)        # 403fd8 <puts@GLIBC_2.2.5>
+  401143:	call   *0x2e8f(%rip)        # 403fd8 <puts@GLIBC_2.2.5>
+0000000000403fd8  0000000200000006 R_X86_64_GLOB_DAT      0000000000000000 puts@GLIBC_2.2.5 + 0
+--- 不带声明：三处 puts 全走桩 ---
+  401044:	jmp    *0x2fb6(%rip)        # 404000 <puts@GLIBC_2.2.5>
+  401143:	call   401040 <puts@plt>
+  40115a:	call   401040 <puts@plt>
+  401171:	call   401040 <puts@plt>
+0000000000404000  0000000200000007 R_X86_64_JUMP_SLOT     0000000000000000 puts@GLIBC_2.2.5 + 0
+
+############ [7] 混合情形：一 TU 声明 noplt、另一 TU 普通调用，桩落进 .plt.got ############
+--- 两处调用点 ---
+  401034:	jmp    *0x2f9e(%rip)        # 403fd8 <puts@GLIBC_2.2.5>
+  401133:	call   *0x2e9f(%rip)        # 403fd8 <puts@GLIBC_2.2.5>
+  40114b:	call   401030 <puts@plt>
+--- puts 只有一条 GLOB_DAT，没有 JUMP_SLOT ---
+0000000000403fd8  0000000300000006 R_X86_64_GLOB_DAT      0000000000000000 puts@GLIBC_2.2.5 + 0
+--- 桩节 ---
+  [12] .plt              PROGBITS        0000000000401020 001020 000010 10  AX  0   0 16
+  [13] .plt.got          PROGBITS        0000000000401030 001030 000010 10  AX  0   0 16
+  [22] .got              PROGBITS        0000000000403fd0 002fd0 000018 08  WA  0   0  8
+  [23] .got.plt          PROGBITS        0000000000403fe8 002fe8 000018 08  WA  0   0  8
+--- .plt.got 内容（复用的是 GLOB_DAT 那个槽）---
+Disassembly of section .plt.got:
+
+0000000000401030 <puts@plt>:
+  401030:	endbr64
+  401034:	jmp    *0x2f9e(%rip)        # 403fd8 <puts@GLIBC_2.2.5>
+  40103a:	nopw   0x0(%rax,%rax,1)
+
+############ [8] 运行确认 ############
+take=24 direct=109
+take=24 direct=109
+addr=101 direct=102
+addr=101 direct=102
+addr=101 direct=102
+one
+two
+three
+one
+two
+three
+from-tu1-noplt
+from-tu2-plain

@@ -1,0 +1,58 @@
+
+======== 1. liba.so 里 gv 的符号与初值 ========
+     5: 0000000000004008     4 OBJECT  GLOBAL DEFAULT   19 gv
+     6: 00000000000010f9    19 FUNC    GLOBAL DEFAULT   10 read_gv
+    20: 0000000000004008     4 OBJECT  GLOBAL DEFAULT   19 gv
+    23: 00000000000010f9    19 FUNC    GLOBAL DEFAULT   10 read_gv
+
+Hex dump of section '.data':
+  0x00004000 00400000 00000000 07000000          .@..........
+
+
+======== 2. host 的 .dynsym：gv 是 UND，链接期不知道它在哪 ========
+     7: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND read_gv
+     8: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND gv
+    31: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND read_gv
+    36: 0000000000000000     0 OBJECT  GLOBAL DEFAULT  UND gv
+
+======== 3. host 里带 gv 的重定位与文件态槽位 ========
+0000000000003fe8  0000000800000006 R_X86_64_GLOB_DAT      0000000000000000 gv + 0
+0000000000004010  0000000800000001 R_X86_64_64            0000000000000000 gv + 0
+0000000000003fc8  0000000700000007 R_X86_64_JUMP_SLOT     0000000000000000 read_gv + 0
+--- .got 文件态（占位，重定位未应用）---
+
+Hex dump of section '.got':
+ NOTE: This section has relocations against it, but these have NOT been applied to this dump.
+  0x00003f98 883d0000 00000000 00000000 00000000 .=..............
+  0x00003fa8 00000000 00000000 30100000 00000000 ........0.......
+  0x00003fb8 40100000 00000000 50100000 00000000 @.......P.......
+  0x00003fc8 60100000 00000000 00000000 00000000 `...............
+  0x00003fd8 00000000 00000000 00000000 00000000 ................
+  0x00003fe8 00000000 00000000 00000000 00000000 ................
+  0x00003ff8 00000000 00000000                   ........
+
+
+======== 4. 运行时：S = l_addr + st_value ========
+&gv        = 0x750d566f0008
+dli_fbase  = 0x750d566ec000
+st_value   = 0x4008
+p          = 0x750d566f0008
+*p         = 7
+read_gv()  = 7
+
+======== 5. ld.so 的查找过程（LD_DEBUG=bindings） ========
+     24906:	binding file /lib/x86_64-linux-gnu/libc.so.6 [0] to /lib64/ld-linux-x86-64.so.2 [0]: normal symbol `_dl_argv' [GLIBC_PRIVATE]
+     24906:	binding file ./liba.so [0] to ./liba.so [0]: normal symbol `gv'
+     24906:	binding file ./host [0] to ./liba.so [0]: normal symbol `gv'
+     24906:	binding file ./host [0] to ./liba.so [0]: normal symbol `read_gv'
+
+======== 6. 抢占：host2 自己定义 gv=100，库里的 read_gv 跟谁走 ========
+host 的 &gv   = 0x5b5fb7837010  (在 ./host2 里)
+host 看到 *gv = 100
+库里 read_gv()= 100
+     24919:	binding file /lib/x86_64-linux-gnu/libc.so.6 [0] to /lib64/ld-linux-x86-64.so.2 [0]: normal symbol `_dl_argv' [GLIBC_PRIVATE]
+     24919:	binding file ./liba.so [0] to ./host2 [0]: normal symbol `gv'
+     24919:	binding file ./host2 [0] to ./liba.so [0]: normal symbol `read_gv'
+host 的 &gv   = 0x6269b79fc010  (在 ./host2 里)
+host 看到 *gv = 100
+库里 read_gv()= 100

@@ -1,7 +1,7 @@
 # 《程序员的自我修养——链接、装载与库》学习笔记（第 1–11 章 · x86-64 版）
 
 > 原著：俞甲子、石文、潘爱民 著，电子工业出版社。
-> 本目录是按章整理的复习笔记，每章一个 Markdown 文件。笔记为**重新组织后的提炼**（非逐句翻译），关键代码/命令/工具输出均完整转写，可直接阅读；关键"坑"以 `> ⚠️` 标出，章末附「小结与易错点」供自测。
+> 本目录是按章整理的复习笔记，每章一个 Markdown 文件（另附 `00. 一页纸复习.md` 与这本总索引）。笔记为**重新组织后的提炼**（非逐句翻译），关键代码/命令/工具输出均完整转写，可直接阅读；关键"坑"以 `> ⚠️` 标出，章末附「小结与易错点」供自测。
 
 ## 关于这版笔记的位宽
 
@@ -24,19 +24,20 @@
 
 ## 目录
 
-| 文件 | 章 | 主题 | 对应原书页 |
+| 笔记 | 章 | 主题 | 对应原书页 |
 |---|---|---|---|
-| [01. 温故而知新.md](01.%20温故而知新.md) | 第 1 章 | 计算机系统基础复习：硬件结构、SMP/多核、软件层次与接口、操作系统、分段/分页、线程 | 第 3–36 页 |
-| [02. 编译和链接.md](02.%20编译和链接.md) | 第 2 章 | 从 `hello.c` 到 `a.out` 的四步（预编译/编译/汇编/链接）、编译器内部各阶段、静态链接 | 第 37–54 页 |
-| [03. 目标文件里有什么.md](03.%20目标文件里有什么.md) | 第 3 章 | ELF 目标文件格式、`SimpleSection.o` 实战剖析、文件头与段表、符号与符号修饰、extern "C"、弱符号、调试信息 | 第 55–96 页 |
-| [04. 静态链接.md](04.%20静态链接.md) | 第 4 章 | 空间与地址分配、符号解析与重定位、COMMON 块、C++ 重复代码消除与全局构造析构、ABI、静态库按需抽取、链接控制脚本、BFD 库 | 第 97–132 页 |
-| [05. Windows PE-COFF.md](05.%20Windows%20PE-COFF.md) | 第 5 章 | Windows 的 PE/COFF：与 ELF 的同源关系、COFF 目标文件结构（映像头/段表/段属性）、`.drectve` 与 `.debug$S`、COFF 符号表、PE 头（DOS 头、`IMAGE_NT_HEADERS`、Optional Header、数据目录） | 第 133–146 页 |
-| [06. 可执行文件的装载与进程.md](06.%20可执行文件的装载与进程.md) | 第 6 章 | 进程虚拟地址空间、覆盖装入与页映射、从 OS 角度看装载（建映射 + 页错误）、链接视图 vs 执行视图（Segment/VMA）、堆与栈、段地址对齐、栈初始化、Linux 装载 ELF 与 Windows PE 装载 | 第 149–177 页 |
-| [07. 动态链接.md](07.%20动态链接.md) | 第 7 章 | 动态链接动机与例子、地址无关代码 PIC（四类引用 + `static`/本模块全局/模块外三分）、**copy relocation（外部变量被抄进 `.bss` 的原因与代价）**、GOT/PLT 与延迟绑定、`.interp`/`.dynamic`/`.dynsym`/重定位表/auxv、动态链接器三步（自举、装载共享对象、重定位初始化）、dlopen 系列显式运行时链接、**§7.8 编译/链接/装载三期选项速查（PIC·PIE·`-z now`·`-Bsymbolic` 家族·copy relocation·`--as-needed`·`LD_*` 环境变量）** | 第 179–228 页 |
-| [08. Linux 共享库的组织.md](08.%20Linux%20共享库的组织.md) | 第 8 章 | ABI 兼容与版本命名、SO-NAME 与 `NEEDED`、符号版本（版本脚本 / `.symver` / `.gnu.version*`）、系统路径与 `ld.so.cache`、六层查找顺序、`LD_LIBRARY_PATH`/`LD_PRELOAD`/`LD_DEBUG`、共享库创建/安装/`strip`、构造析构函数、`GROUP` 共享库脚本 | 第 229–248 页 |
-| [09. Windows 下的动态链接.md](09.%20Windows%20下的动态链接.md) | 第 9 章 | DLL 与 EXE 的关系（只差 `IMAGE_FILE_DLL` 一位）、基地址与 RVA、共享数据段、`dllexport`/`.def`/隐式与显式链接、导出表三数组（EAT/名字表/序号表）、导入表（描述符 + INT + IAT）、导出重定向、`dllimport` 与跳转桩、重定基址与 `.reloc`、序号、导入绑定、C++ 与 DLL 的 ABI 噩梦、DLL HELL 与 manifest/SxS | 第 249–279 页 |
-| [10. 内存.md](10.%20内存.md) | 第 10 章 | 虚拟地址空间与三段骗局、分段与分页、x86-64 四级页表、内存管理三层次、`/proc/self/maps` 实测布局、栈帧与红区、System V AMD64 调用惯例与返回值（sret）、栈溢出、`brk`/`mmap` 两条来路、`MMAP_THRESHOLD` 动态变化、chunk 头与 tcache/bins、`malloc` 上限、NT 堆对照、first-fit/位图/对象池/分离存储四种算法 | 第 283–316 页 |
-| [11. 运行库.md](11.%20运行库.md) | 第 11 章 | `main` 不是入口：`_start` 全解码与 `__libc_start_main` 七参数、glibc 五个启动文件、glibc 2.34 删除 `__libc_csu_init`、`.init_array` 取代 `.ctors`、`_GLOBAL__sub_I_` 与 `__cxa_atexit`、构造析构顺序与优先级、`errno` 宏与 `strtok` 竞态、TLS 四种模型、`FILE`/`BUFSIZ`/三种缓冲与 `stdbuf`、glibc 不做 CRLF 转换、glibc ↔ MSVC CRT/UCRT 逐项对照 | 第 317–381 页 |
+| [00. 一页纸复习](00.%20一页纸复习.md) | — | **复习用**：9 个 Linux 章各一张"过程/结构"图 + 3–5 条判据，末尾附命令速查表与 13 条易错点（不含第 5、9 章的 PE 内容） | — |
+| [01. 温故而知新](01.%20温故而知新.md) | 第 1 章 | 计算机系统基础复习：硬件结构、SMP/多核、软件层次与接口、操作系统、分段/分页、线程 | 第 3–36 页 |
+| [02. 编译和链接](02.%20编译和链接.md) | 第 2 章 | 从 `hello.c` 到 `a.out` 的四步（预编译/编译/汇编/链接）、编译器内部各阶段、静态链接 | 第 37–54 页 |
+| [03. 目标文件里有什么](03.%20目标文件里有什么.md) | 第 3 章 | ELF 目标文件格式、`SimpleSection.o` 实战剖析、文件头与段表、符号与符号修饰、extern "C"、弱符号、调试信息 | 第 55–96 页 |
+| [04. 静态链接](04.%20静态链接.md) | 第 4 章 | 空间与地址分配、符号解析与重定位、COMMON 块、C++ 重复代码消除与全局构造析构、ABI、静态库按需抽取、链接控制脚本、BFD 库 | 第 97–132 页 |
+| [05. Windows PE-COFF](05.%20Windows%20PE-COFF.md) | 第 5 章 | Windows 的 PE/COFF：与 ELF 的同源关系、COFF 目标文件结构（映像头/段表/段属性）、`.drectve` 与 `.debug$S`、COFF 符号表、PE 头（DOS 头、`IMAGE_NT_HEADERS`、Optional Header、数据目录） | 第 133–146 页 |
+| [06. 可执行文件的装载与进程](06.%20可执行文件的装载与进程.md) | 第 6 章 | 进程虚拟地址空间、覆盖装入与页映射、从 OS 角度看装载（建映射 + 页错误）、链接视图 vs 执行视图（Segment/VMA）、堆与栈、段地址对齐、栈初始化、Linux 装载 ELF 与 Windows PE 装载 | 第 149–177 页 |
+| [07. 动态链接](07.%20动态链接.md) | 第 7 章 | **§7.0 前置速查（重定位 S/A/P 公式与常见类型、编译期假设、链接期选项三张表）**、动态链接动机与例子、地址无关代码 PIC（四类引用 + `static`/本模块全局/模块外三分）、**copy relocation（外部变量被抄进 `.bss` 的原因与代价）**、GOT/PLT 与延迟绑定、`.interp`/`.dynamic`/`.dynsym`/重定位表/auxv、动态链接器三步（自举、装载共享对象、重定位初始化）、dlopen 系列显式运行时链接、**§7.8 编译/链接/装载三期选项速查（PIC·PIE·`-z now`·`-Bsymbolic` 家族·copy relocation·`--as-needed`·`LD_*` 环境变量）** | 第 179–228 页 |
+| [08. Linux 共享库的组织](08.%20Linux%20共享库的组织.md) | 第 8 章 | ABI 兼容与版本命名、SO-NAME 与 `NEEDED`、符号版本（版本脚本 / `.symver` / `.gnu.version*`）、系统路径与 `ld.so.cache`、六层查找顺序、`LD_LIBRARY_PATH`/`LD_PRELOAD`/`LD_DEBUG`、共享库创建/安装/`strip`、构造析构函数、`GROUP` 共享库脚本 | 第 229–248 页 |
+| [09. Windows 下的动态链接](09.%20Windows%20下的动态链接.md) | 第 9 章 | DLL 与 EXE 的关系（只差 `IMAGE_FILE_DLL` 一位）、基地址与 RVA、共享数据段、`dllexport`/`.def`/隐式与显式链接、导出表三数组（EAT/名字表/序号表）、导入表（描述符 + INT + IAT）、导出重定向、`dllimport` 与跳转桩、重定基址与 `.reloc`、序号、导入绑定、C++ 与 DLL 的 ABI 噩梦、DLL HELL 与 manifest/SxS | 第 249–279 页 |
+| [10. 内存](10.%20内存.md) | 第 10 章 | 虚拟地址空间与三段骗局、分段与分页、x86-64 四级页表、内存管理三层次、`/proc/self/maps` 实测布局、栈帧与红区、System V AMD64 调用惯例与返回值（sret）、栈溢出、`brk`/`mmap` 两条来路、`MMAP_THRESHOLD` 动态变化、chunk 头与 tcache/bins、`malloc` 上限、NT 堆对照、first-fit/位图/对象池/分离存储四种算法 | 第 283–316 页 |
+| [11. 运行库](11.%20运行库.md) | 第 11 章 | `main` 不是入口：`_start` 全解码与 `__libc_start_main` 七参数、glibc 五个启动文件、glibc 2.34 删除 `__libc_csu_init`、`.init_array` 取代 `.ctors`、`_GLOBAL__sub_I_` 与 `__cxa_atexit`、构造析构顺序与优先级、`errno` 宏与 `strtok` 竞态、TLS 四种模型、`FILE`/`BUFSIZ`/三种缓冲与 `stdbuf`、glibc 不做 CRLF 转换、glibc ↔ MSVC CRT/UCRT 逐项对照 | 第 317–381 页 |
 
 ## 各章要点速览
 
@@ -64,10 +65,11 @@
 
 ## 使用建议
 
-1. 先看每章 `## 0. 本章速览` 建框架，再按 `## N.` 分节精读；
-2. 代码块（`c` / `asm` / `bash` / `text`）中的命令与输出可对照原书或上手实验验证；
-3. 遇到 `> 📌 64 位对照：` 引用块不要跳过——那里写着"原书用的是什么、现在变成了什么"，正是读旧书最容易踩空的地方；第 11 章另有 `> 📌 MSVC 对照：`，讲的是同一个机制在 Windows 侧的对应物（原书那一半内容）；
-4. 读完整章后回看章末「小结与易错点」逐条自测，标记没记牢的点。
+1. **复习先看 [00. 一页纸复习](00.%20一页纸复习.md)**：9 张图串起"源码 → 文件 → 进程 → 运行"的全过程，配少数命令行；考前/面试/换项目时用它定位，再点回对应章补细节；
+2. 精读前先看每章 `## 0. 本章速览` 建框架，再按 `## N.` 分节读；
+3. 代码块（`c` / `asm` / `bash` / `text`）中的命令与输出可对照原书或上手实验验证；
+4. 遇到 `> 📌 64 位对照：` 引用块不要跳过——那里写着"原书用的是什么、现在变成了什么"，正是读旧书最容易踩空的地方；第 11 章另有 `> 📌 MSVC 对照：`，讲的是同一个机制在 Windows 侧的对应物（原书那一半内容）；
+5. 读完整章后回看章末「小结与易错点」逐条自测，标记没记牢的点。
 
 ## 可复现的实验
 
@@ -81,6 +83,8 @@
 | `../elf_symbol_priority.out.txt` | 上面脚本的完整输出（239 行） |
 | `../elf_plt_got.sh` | 第 7 章 §7.4 的 GOT/PLT 全套实验（自动建 `~/pltlab2`）：五个节的地图、`.plt.got` 的 `__cxa_finalize`、CET 开关对 `.plt.sec` 的影响、`-z now`/`-z lazy`/`-no-pie`/`-shared` 四种构建的 FLAGS 对照、**2×2 绑定粒度矩阵**（主程序 vs 库）、`LD_BIND_NOW`、`dlopen` 三种情况、往 GOT 槽写字的 RELRO 测试、`-fno-plt` |
 | `../elf_plt_got.out.txt` | 上面脚本的完整输出（505 行、13 个小节），§7.4 里的每个地址与数值都能在这里找到 |
+| `../elf_noplt_lab.sh` | **第 7 章 §7.4.6 配套实验**（自动建 `~/nopltlab`，8 个小节）：`-fno-plt` 前后的 `size` 与七个节区尺寸（`text 1343→1184`、`.plt`/`.plt.sec`/`.rela.plt` 整节消失、`.rela.dyn 0x30→0x60`）、`JUMP_SLOT→GLOB_DAT`、同一函数"取地址"与"直接调用"两条路径互不影响、`-no-pie` 下 `&fn` 取到 PLT 桩地址而 PIE 下取到真身、`__attribute__((noplt))` 作用于全 TU 三处调用点、跨 TU 混用时普通调用点的桩退进 `.plt.got` 复用 `GLOB_DAT` 槽 |
+| `../elf_noplt_lab.out.txt` | 上面脚本的完整输出（166 行、8 个小节） |
 | `../elf_so_org.sh` | 第 8 章全套实验（自动建 `~/ch8lab`）：SONAME/`NEEDED`/`ldconfig -n`、`.symver` 双版本、`.gnu.version*` 三张表、六层查找顺序、`LD_PRELOAD` 拦截 `puts`、构造析构顺序、`GROUP` 脚本、`strip` 比例、`$ORIGIN`、`--export-dynamic`、版本脚本与 `-fvisibility=hidden` 的四个对照 |
 | `../elf_so_org.out.txt` | 上面脚本的完整输出（661 行、48 个小节），笔记里的每个数字都能在里面找到 |
 | `../pe_dll_lab.sh` | **第 9 章（PE 侧）全套实验**（自动建 `~/ch9lab`，直接在 Git Bash 里跑，不需要 WSL）：`cl /LD` 四件套、导出表三列、`.drectve` 原始字节、`.def` 的序号/NONAME/改名、导入库 6 个成员与 33 字节短导入记录、`dllimport` 与桩的差别、导入表的 IAT/INT、纯转发 DLL 与 `KERNEL32` 的 211 个转发项、ImageBase 与 `DllCharacteristics` 位解码、18 条 `DIR64`、ASLR 实测基址、`/FIXED` 撞车（err=487）、`editbin /REBASE`、延迟载入、显式链接、x86/x64 名字修饰、`SetDefaultDllDirectories`、`editbin /BIND` |
@@ -93,6 +97,16 @@
 | `../elf_symbol_scope_lab.out.txt` | 上面脚本的完整输出（197 行、10 个小节），§7.3.7 与「PIE/PIC 的分界」里每个数字都能在这里找到 |
 | `../elf_dynopt_lab.sh` | **第 7 章 §7.8 全套实验**（自动建 `~/dynopt`，13 个小节）：三种 `-f` 选项的宏/重定位/`.text`/四组链接成败、`-fpic` 与 `-fPIC` 产物 md5 相同、五种链接方式的 `Type`+`FLAGS_1`+`PT_INTERP`、`-z now` 让 `.got` 从 `0x28+0x30` 合成 `0x58`（重定位条数不变）与 `GOT[1]/GOT[2]` 的 `0`/非 `0`、`-z relro`/`norelro` 的 `GNU_RELRO` 段、**`-Bsymbolic` vs `-Bsymbolic-functions` 的 `.got.plt`/`JUMP_SLOT`/`GLOB_DAT` 三方对比与抢占后的 `101·100 / 999·777 / 778·777`**、`-fno-semantic-interposition` 把 `fn` 内联、`-fvisibility=hidden` 与 `-rdynamic`、`--as-needed` 的 `DT_NEEDED` 2 条 vs 3 条、`--hash-style` 三种、`-z defs` 报错、`-z nocopyreloc` 的 `COPY→GLOB_DAT`、`LD_DEBUG`/`LD_TRACE_LOADED_OBJECTS` |
 | `../elf_dynopt_lab.out.txt` | 上面脚本的完整输出（167 行、13 个小节），§7.8 里每张对照表的数字都能在这里找到 |
+| `../elf_audit7.sh` | **第 7 章整体复核脚本**（自动建 `~/audit7`，7 个小节）：`/proc/self/maps` 里各模块的 VMA 数、libc 映射 2.02 MB、heap 与可执行文件之间的**随机空档**（多次运行 43 MB / 493 MB / 1021 MB 都出现过）、只 `-shared` 不带 `-fPIC` 的**成败分界**（有全局符号就失败，纯计算函数能过）、`COPY` 落在 `.bss` 且初值从库的 `.data` 抄、`GNU_RELRO` 末尾 `%4096 == 0`、`dlopen` **自动装载 `DT_NEEDED`** 且报错报的是依赖的名字、`dlopen("裸名字")` 用**调用者的 RUNPATH** 且 `LD_LIBRARY_PATH` 优先、同一份 `-fPIC` 的 `.o` 链成 `.so`/PIE/EXEC 分别是 `mov GOT`/`lea`/`mov $imm` |
+| `../elf_audit7.out.txt` | 上面脚本的完整输出（192 行、7 个小节），笔记里这些"需要佐证"的说法都能在这里对上 |
+| `../elf_reloc_timing.sh` | **第 7 章 §7.0.2 配套实验**（自动建 `~/rltype`，8 个小节）：同一个 `R_X86_64_64` 在 `.o` / `-no-pie` / `-fPIC -pie` / `-fPIC -shared` 四种产物里的四种命运——`.o` 留 `gv+0`、非 PIE **一条都不留**且 `p` 已是绝对地址 `0x404010`、PIE **降级成无名无姓的 `RELATIVE`**（addend 是偏移 `0x4010`）且 `GOTPCRELX` 放松成 `lea`、`.so` **原样保留**；外加跨模块 `PC32` 链 `.so` 报错、链非 PIE 可执行时 **COPY 搬家后 `PC32` 又能算**；末尾两节专门回答"明明说走 GOT，为什么看不到 GOT 重定位"——四种产物的**完整**重定位表（`-shared` 其实有 `GLOB_DAT gv`，来自 `get()` 的槽），以及加一句 `printf` 后 `JUMP_SLOT` 才出现的对照 |
+| `../elf_reloc_timing.out.txt` | 上面脚本的完整输出（153 行、8 个小节） |
+| `../elf_s_lookup.sh` | **第 7 章 §7.0.1 配套实验**（自动建 `~/slook`，6 个小节）：跨模块符号 `gv` 从 `UND` 到 `S = l_addr + st_value` 的全过程——`liba.so` 里 `gv` 的 `st_value=0x4008` 与 `.data` 初值、`host` 的 `.dynsym` 里 `gv` 是 `UND`、三条重定位（`GLOB_DAT`/`64`/`JUMP_SLOT`）与 `.got` 文件态占位、运行时 `dladdr` 现场验证 `0x750d566ec000 + 0x4008 = 0x750d566f0008`、`LD_DEBUG=bindings` 的查找日志、`host2` 抢占后库内 `read_gv()` 也读到主程序那份 |
+| `../elf_s_lookup.out.txt` | 上面脚本的完整输出（58 行、6 个小节） |
+| `../elf_access_matrix.sh` | **第 7 章 §7.0.3 / §7.8.2 配套实验**（自动建 `~/accmat`）：六种访问（模块内外变量 × 模块内外函数 × static/全局）× 三种编译选项的重定位矩阵。关键结论：`-fno-pie` 与 `-fPIE` 的 `.o` **md5 相同**（`.text=0x55`、5 条重定位）；`-fPIC` 只把**模块内全局变量**换成 `REX_GOTPCRELX`（`.text=0x5b`）；**static 函数连重定位都没有**（同节 `call rel32` 汇编器自算） |
+| `../elf_access_matrix.out.txt` | 上面脚本的完整输出 |
+| `../elf_defaults.sh` | **第 7 章 §7.0.3「默认基线」配套实验**（自动建 `~/defopt`，7 个小节）：不加任何选项时 gcc 到底给了什么——`-O0`（`__OPTIMIZE__` 未定义，`-O` 与 `-O1` 的开关逐行相同）、`-fPIE`（`__PIC__=2`/`__PIE__=2`）、链接 `-pie -z now -z relro`（spec 原文 `%{static\|shared\|r:;!no-pie:-pie -z now}`）；`-Q --help=common` 里 `-fPIC [enabled]` 的**误读陷阱**；默认/`-fPIE`/`-fno-pie` 三种 `.o` **md5 相同**，而 `(int)&gv` 这种写法会让 `-fno-pie` 发 `R_X86_64_32`、`-fPIE` 只能 `lea`（md5 立刻不同）；`-fPIC` 的 `.o` 链成 PIE 后 GOT 槽被放松成 `lea`；以及 `-o`（输出文件名）与 `-O`（优化级别）的区别 |
+| `../elf_defaults.out.txt` | 上面脚本的完整输出（92 行、7 个小节） |
 
 WSL 中执行：
 
@@ -100,11 +114,17 @@ WSL 中执行：
 cd /mnt/d/My_Desktop/书 && bash elf_dynlab.sh
 cd /mnt/d/My_Desktop/书 && bash elf_symbol_priority.sh
 cd /mnt/d/My_Desktop/书 && bash elf_plt_got.sh > elf_plt_got.out.txt 2>&1
+cd /mnt/d/My_Desktop/书 && bash elf_noplt_lab.sh > elf_noplt_lab.out.txt 2>&1
 cd /mnt/d/My_Desktop/书 && bash elf_so_org.sh > elf_so_org.out.txt 2>&1
 cd /mnt/d/My_Desktop/书 && bash elf_mem_lab.sh > elf_mem_lab.out.txt 2>&1
 cd /mnt/d/My_Desktop/书 && bash elf_crt_lab.sh > elf_crt_lab.out.txt 2>&1
 cd /mnt/d/My_Desktop/书 && bash elf_symbol_scope_lab.sh > elf_symbol_scope_lab.out.txt 2>&1
 cd /mnt/d/My_Desktop/书 && bash elf_dynopt_lab.sh > elf_dynopt_lab.out.txt 2>&1
+cd /mnt/d/My_Desktop/书 && bash elf_audit7.sh > elf_audit7.out.txt 2>&1
+cd /mnt/d/My_Desktop/书 && bash elf_reloc_timing.sh > elf_reloc_timing.out.txt 2>&1
+cd /mnt/d/My_Desktop/书 && bash elf_s_lookup.sh > elf_s_lookup.out.txt 2>&1
+cd /mnt/d/My_Desktop/书 && bash elf_access_matrix.sh > elf_access_matrix.out.txt 2>&1
+cd /mnt/d/My_Desktop/书 && bash elf_defaults.sh > elf_defaults.out.txt 2>&1
 ```
 
 第 9 章在 **Windows 侧**跑（用 MSVC 的 `cl`/`link`/`dumpbin`/`editbin`，脚本自己拼 `INCLUDE`/`LIB`，不需要 vcvars）：

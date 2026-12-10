@@ -1,0 +1,192 @@
+
+================================================================
+== 1) 动态链接程序的地址空间分布
+================================================================
+--- /proc/10216/maps ---
+634cb56eb000-634cb56ec000 r--p 00000000 08:30 18166                      /root/audit7/maps/Program1
+634cb56ec000-634cb56ed000 r-xp 00001000 08:30 18166                      /root/audit7/maps/Program1
+634cb56ed000-634cb56ee000 r--p 00002000 08:30 18166                      /root/audit7/maps/Program1
+634cb56ee000-634cb56ef000 r--p 00002000 08:30 18166                      /root/audit7/maps/Program1
+634cb56ef000-634cb56f0000 rw-p 00003000 08:30 18166                      /root/audit7/maps/Program1
+634cd4428000-634cd4449000 rw-p 00000000 00:00 0                          [heap]
+7c430e200000-7c430e228000 r--p 00000000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+7c430e228000-7c430e3b1000 r-xp 00028000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+7c430e3b1000-7c430e400000 r--p 001b1000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+7c430e400000-7c430e404000 r--p 001ff000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+7c430e404000-7c430e406000 rw-p 00203000 08:30 55001                      /usr/lib/x86_64-linux-gnu/libc.so.6
+7c430e406000-7c430e413000 rw-p 00000000 00:00 0 
+7c430e4e5000-7c430e4e8000 rw-p 00000000 00:00 0 
+7c430e4f0000-7c430e4f1000 r--p 00000000 08:30 18161                      /root/audit7/maps/Lib.so
+7c430e4f1000-7c430e4f2000 r-xp 00001000 08:30 18161                      /root/audit7/maps/Lib.so
+7c430e4f2000-7c430e4f3000 r--p 00002000 08:30 18161                      /root/audit7/maps/Lib.so
+7c430e4f3000-7c430e4f4000 r--p 00002000 08:30 18161                      /root/audit7/maps/Lib.so
+7c430e4f4000-7c430e4f5000 rw-p 00003000 08:30 18161                      /root/audit7/maps/Lib.so
+7c430e4f5000-7c430e4f7000 rw-p 00000000 00:00 0 
+7c430e4f7000-7c430e4f8000 r--p 00000000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+7c430e4f8000-7c430e523000 r-xp 00001000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+7c430e523000-7c430e52d000 r--p 0002c000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+7c430e52d000-7c430e52f000 r--p 00036000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+7c430e52f000-7c430e531000 rw-p 00038000 08:30 54998                      /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+7ffe8b16c000-7ffe8b18d000 rw-p 00000000 00:00 0                          [stack]
+7ffe8b1a1000-7ffe8b1a5000 r--p 00000000 00:00 0                          [vvar]
+7ffe8b1a5000-7ffe8b1a7000 r-xp 00000000 00:00 0                          [vdso]
+
+--- 每个模块的 VMA 数与映射长度 ---
+      5 /root/audit7/maps/Lib.so
+      5 /root/audit7/maps/Program1
+      5 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+      5 /usr/lib/x86_64-linux-gnu/libc.so.6
+      1 [heap]
+      1 [stack]
+      1 [vdso]
+      1 [vvar]
+
+exe 末地址 = 0x634cb56f0000
+heap 起点  = 0x634cd4428000
+空档       = 493 MB（每次运行都不同）
+
+--- libc 映射长度（首个 VMA 起点到末个 VMA 终点）---
+0x206000 = 2.02 MB
+
+================================================================
+== 2) 只 -shared 不带 -fPIC：成败取决于代码形状
+================================================================
+--- 有全局变量访问 ---
+链接失败（如预期），前两行原因：
+/usr/bin/ld: /tmp/cc74oXru.o: warning: relocation against `gv' in read-only section `.text'
+/usr/bin/ld: /tmp/cc74oXru.o: relocation R_X86_64_PC32 against symbol `gv' can not be used when making a shared object; recompile with -fPIC
+--- 纯计算函数 ---
+链接成功
+无 TEXTREL（代码段不需要改）
+
+================================================================
+== 3) COPY 重定位：副本落在 .bss，初值从库的 .data 抄
+================================================================
+--- 重定位 ---
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000404018  0000000400000005 R_X86_64_COPY          0000000000404018 ext_g + 0
+    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+--- 符号落点 ---
+     4: 0000000000404018     4 OBJECT  GLOBAL DEFAULT   26 ext_g
+    33: 0000000000404018     4 OBJECT  GLOBAL DEFAULT   26 ext_g
+--- 节表 ---
+  [25] .data             PROGBITS        0000000000404008 003008 000010 00  WA  0   0  8
+  [26] .bss              NOBITS          0000000000404018 003018 000008 00  WA  0   0  8
+--- .bss 在文件里有没有内容 ---
+Section '.bss' has no data to dump.
+--- 库里的初值 ---
+
+Hex dump of section '.data':
+  0x00004000 00400000 00000000 07000000          .@..........
+
+--- 运行 ---
+ext_g=7
+
+================================================================
+== 4) GNU_RELRO 的末尾是否页对齐
+================================================================
+Lib.so                 relro=[0x3df8,+0x208)  end=0x4000  end%4096=0  mprotect_len=0x1000
+Program1               relro=[0x3d98,+0x268)  end=0x4000  end%4096=0  mprotect_len=0x1000
+ls                     relro=[0x21f30,+0x10d0)  end=0x23000  end%4096=0  mprotect_len=0x2000
+bash                   relro=[0x1549b0,+0x3650)  end=0x158000  end%4096=0  mprotect_len=0x4000
+libc.so.6              relro=[0x200c60,+0x33a0)  end=0x204000  end%4096=0  mprotect_len=0x4000
+
+================================================================
+== 5) dlopen 会自动装载 DT_NEEDED 依赖
+================================================================
+--- libmid.so 的依赖 ---
+ 0x0000000000000001 (NEEDED)             Shared library: [./libdep.so]
+--- 只 dlopen libmid.so，看 libdep 会不会跟进来 ---
+mid_fn() = 42
+--- LD_DEBUG=libs 里的 init 顺序（依赖先）---
+     10318:	calling init: /lib64/ld-linux-x86-64.so.2
+     10318:	calling init: /lib/x86_64-linux-gnu/libc.so.6
+     10318:	calling init: ./libdep.so
+     10318:	calling init: ./libmid.so
+--- 把依赖藏起来，dlopen 应当失败并报依赖的名字 ---
+dlopen FAILED: ./libdep.so: cannot open shared object file: No such file or directory
+
+================================================================
+== 6) dlopen("裸名字") 用调用者的 RUNPATH，且 LD_LIBRARY_PATH 优先
+================================================================
+--- 只有 RUNPATH ---
+     10342:	 search path=/root/audit7/dls/rpathdir/glibc-hwcaps/x86-64-v3:/root/audit7/dls/rpathdir/glibc-hwcaps/x86-64-v2:/root/audit7/dls/rpathdir		(RUNPATH from file ./host2)
+     10342:	find library=libplug.so [0]; searching
+     10342:	 search path=/root/audit7/dls/rpathdir		(RUNPATH from file ./host2)
+     10342:	  trying file=/root/audit7/dls/rpathdir/libplug.so
+plug_id() = 111
+--- LD_LIBRARY_PATH 与 RUNPATH 同时可用 ---
+     10346:	 search path=/root/audit7/dls/ldpathdir/glibc-hwcaps/x86-64-v3:/root/audit7/dls/ldpathdir/glibc-hwcaps/x86-64-v2:/root/audit7/dls/ldpathdir		(LD_LIBRARY_PATH)
+     10346:	 search path=/root/audit7/dls/rpathdir/glibc-hwcaps/x86-64-v3:/root/audit7/dls/rpathdir/glibc-hwcaps/x86-64-v2:/root/audit7/dls/rpathdir		(RUNPATH from file ./host2)
+     10346:	find library=libplug.so [0]; searching
+     10346:	 search path=/root/audit7/dls/ldpathdir		(LD_LIBRARY_PATH)
+plug_id() = 222
+
+================================================================
+== 7) -fPIC 在 .o 里是 mov GOTPCREL + mov；lea 是链接期放松出来的
+================================================================
+--- g_nopie.o ---
+.text = 16 (0x10)
+0000000000000000 <use>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	55                   	push   %rbp
+   5:	48 89 e5             	mov    %rsp,%rbp
+   8:	8b 05 00 00 00 00    	mov    0x0(%rip),%eax        # e <use+0xe>
+			a: R_X86_64_PC32	gv-0x4
+   e:	5d                   	pop    %rbp
+   f:	c3                   	ret
+--- g_pie.o ---
+.text = 16 (0x10)
+0000000000000000 <use>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	55                   	push   %rbp
+   5:	48 89 e5             	mov    %rsp,%rbp
+   8:	8b 05 00 00 00 00    	mov    0x0(%rip),%eax        # e <use+0xe>
+			a: R_X86_64_PC32	gv-0x4
+   e:	5d                   	pop    %rbp
+   f:	c3                   	ret
+--- g_pic.o ---
+.text = 19 (0x13)
+0000000000000000 <use>:
+   0:	f3 0f 1e fa          	endbr64
+   4:	55                   	push   %rbp
+   5:	48 89 e5             	mov    %rsp,%rbp
+   8:	48 8b 05 00 00 00 00 	mov    0x0(%rip),%rax        # f <use+0xf>
+			b: R_X86_64_REX_GOTPCRELX	gv-0x4
+   f:	8b 00                	mov    (%rax),%eax
+  11:	5d                   	pop    %rbp
+  12:	c3                   	ret
+--- g_so.so 链接后 ---
+00000000000010f9 <use>:
+    10f9:	f3 0f 1e fa          	endbr64
+    10fd:	55                   	push   %rbp
+    10fe:	48 89 e5             	mov    %rsp,%rbp
+    1101:	48 8b 05 b8 2e 00 00 	mov    0x2eb8(%rip),%rax        # 3fc0 <gv-0x48>
+    1108:	8b 00                	mov    (%rax),%eax
+    110a:	5d                   	pop    %rbp
+    110b:	c3                   	ret
+
+--- g_pie.out 链接后 ---
+0000000000001129 <use>:
+    1129:	f3 0f 1e fa          	endbr64
+    112d:	55                   	push   %rbp
+    112e:	48 89 e5             	mov    %rsp,%rbp
+    1131:	48 8d 05 d8 2e 00 00 	lea    0x2ed8(%rip),%rax        # 4010 <gv>
+    1138:	8b 00                	mov    (%rax),%eax
+    113a:	5d                   	pop    %rbp
+    113b:	c3                   	ret
+
+--- g_exec.out 链接后 ---
+0000000000401106 <use>:
+  401106:	f3 0f 1e fa          	endbr64
+  40110a:	55                   	push   %rbp
+  40110b:	48 89 e5             	mov    %rsp,%rbp
+  40110e:	48 c7 c0 10 40 40 00 	mov    $0x404010,%rax
+  401115:	8b 00                	mov    (%rax),%eax
+  401117:	5d                   	pop    %rbp
+  401118:	c3                   	ret
+
+
+================================================================
+== 完成，产物在 /root/audit7
+================================================================
