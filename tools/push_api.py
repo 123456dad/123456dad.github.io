@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import base64
+import datetime
 import json
 import subprocess
 import sys
@@ -87,7 +88,11 @@ def api(method: str, url: str, payload=None, tries: int = 4):
 head = git("rev-parse", "HEAD")
 parent = git("rev-parse", "HEAD~1")
 tree_local = git("rev-parse", "HEAD^{tree}")
-msg = git("log", "-1", "--format=%B").rstrip("\n")
+msg = subprocess.run(["git", "-C", WD, "log", "-1", "--format=%B"],
+                     capture_output=True, check=True).stdout.decode("utf-8").rstrip("\n")
+# 注意：GitHub 造 commit 时消息**不带**结尾换行，而 git commit 写的是带换行的。
+# 这一个字节的差别会让 sha 不同，所以下面推送完会用同样的字节在本地重建该提交对象，
+# 再用 update-ref 把本地 master 指过去 —— 本地与远端就完全一致了。
 an, ae, ad = (git("log", "-1", "--format=%an"), git("log", "-1", "--format=%ae"),
               git("log", "-1", "--format=%aI"))
 
@@ -162,7 +167,26 @@ print(f"新 commit   {commit['sha']}")
 api("PATCH", f"{BASE}/git/refs/heads/master", {"sha": commit["sha"], "force": False})
 after = api("GET", f"{BASE}/git/ref/heads/master")["object"]["sha"]
 print(f"远端 master 现为 {after}")
-print("PUSH_OK" if after == commit["sha"] else "PUSH_MISMATCH")
+if after != commit["sha"]:
+    sys.exit("PUSH_MISMATCH：远端 ref 未指向新提交")
+
+# ---- 把远端那个 commit 对象在本地重建出来，并让本地 master 指过去
+# API 生成的提交 = 同样字段 + 消息不带结尾换行，逐字节拼出来即可复现同一个 sha。
+dt = datetime.datetime.fromisoformat(ad)          # 2026-12-11T01:25:24+08:00
+off = dt.utcoffset() or datetime.timedelta(0)
+minutes = int(off.total_seconds()) // 60
+tz = f"{'+' if minutes >= 0 else '-'}{abs(minutes) // 60:02d}{abs(minutes) % 60:02d}"
+epoch = str(int(dt.timestamp()))
+obj = (f"tree {tree['sha']}\nparent {parent}\n"
+       f"author {an} <{ae}> {epoch} {tz}\n"
+       f"committer {an} <{ae}> {epoch} {tz}\n\n{msg}").encode("utf-8")
+local_sha = subprocess.run(["git", "-C", WD, "hash-object", "-t", "commit", "-w", "--stdin"],
+                           input=obj, capture_output=True, check=True).stdout.decode().strip()
+if local_sha == commit["sha"]:
+    subprocess.run(["git", "-C", WD, "update-ref", "refs/heads/master", local_sha, head], check=True)
+    subprocess.run(["git", "-C", WD, "reset", "-q"], check=True)
+    print(f"本地 master 已对齐远端 {local_sha[:7]}，工作区干净")
+else:
+    print(f"提示：本地重建 {local_sha[:7]} 与远端 {commit['sha'][:7]} 不同（时区/时间戳口径差异），"
+          "不影响站点，下次推送脚本仍以远端 HEAD 为父提交。")
 print(f"REMOTE_SHA={commit['sha']}")
-print("提示：本地 HEAD 与远端 commit sha 可能不同（API 造的提交没有 encoding 头）；"
-      "若两者 tree 相同，可 `git update-ref` 对齐。")
