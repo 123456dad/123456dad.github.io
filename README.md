@@ -14,6 +14,7 @@ theme/extra.css       自定义样式
 theme/mathjax.js      按需加载 MathJax 的小脚本
 theme/favicon.svg     站点图标
 tools/gen_site.py     同步脚本：笔记目录 -> docs/，并刷新 mkdocs.yml 的 nav
+tools/push_api.py     备用推送：走 REST API 造提交，绕开不稳定的 git 传输通道
 docs/                 【生成物】站点正文，不要在 docs/ 里直接改
 .github/workflows/    GitHub Actions：push 到 master 即构建并部署
 ```
@@ -43,6 +44,33 @@ git push
 ```
 
 push 之后 GitHub Actions 会自动构建并发布，一两分钟后线上生效。
+
+如果 `git push` 卡住或超时（github.com 的 git 传输通道不稳），改用 API 推送：
+
+```bash
+.venv/Scripts/python.exe tools/push_api.py
+```
+
+## 凭据：让推送不再弹窗
+
+`git-credential-manager`（GCM）每次都要弹授权窗口，是因为它没把 github.com 的凭据
+存在本地。现在已改成用 Windows 自带的 `wincred` 读取凭据管理器里的
+`git:https://github.com` 条目，取令牌是静默的：
+
+```bash
+git config --global --add credential.https://github.com.helper ""     # 清空该 host 原有 helper 链
+git config --global --add credential.https://github.com.helper wincred
+```
+
+验证（应立刻返回 `username=` / `password=`，不弹窗）：
+
+```bash
+printf 'protocol=https\nhost=github.com\n\n' | git credential fill
+```
+
+令牌若被 GitHub 吊销，删除凭据管理器里的 `git:https://github.com` 后重新登录一次即可
+（`git credential-manager github login`）。
+
 
 ## 首次部署需要做的一次性设置
 
