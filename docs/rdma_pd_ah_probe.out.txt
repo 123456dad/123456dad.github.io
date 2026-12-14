@@ -1,0 +1,159 @@
+### 0. 环境
+os      : Ubuntu 24.04.1 LTS
+kernel  : 6.6.87.2-microsoft-standard-WSL2
+gcc     : 13.3.0 
+libibverbs: 1.14.50.0
+
+### 1. 本机是否具备 RDMA 能力
+error: Invalid argument
+
+### 2. ABI 探针
+
+== 1. 没有 HCA 时 verbs 的行为 ==
+ibv_get_device_list() = 非 NULL 数组, n_devices = 0
+
+== 2. sizeof（x86-64, rdma-core 50.0） ==
+sizeof(struct ibv_context)     = 328
+sizeof(struct ibv_pd)          = 16
+sizeof(struct ibv_mr)          = 48
+sizeof(struct ibv_ah)          = 24
+sizeof(struct ibv_ah_attr)     = 32
+sizeof(struct ibv_global_route) = 24
+sizeof(struct ibv_grh)         = 40
+sizeof(union ibv_gid)          = 16
+
+== 3. offsetof: struct ibv_pd（就两个字段） ==
+context = 0
+handle  = 8
+
+== 4. offsetof: struct ibv_ah（多一个 pd） ==
+context = 0
+pd      = 8
+handle  = 16
+
+== 5. offsetof: struct ibv_ah_attr（地址向量的两套路由字段） ==
+grh           =  0
+dlid          = 24
+sl            = 26
+src_path_bits = 27
+static_rate   = 28
+is_global     = 29
+port_num      = 30
+
+== 6. offsetof: struct ibv_global_route / struct ibv_grh ==
+global_route.dgid          =  0
+global_route.flow_label    = 16
+global_route.sgid_index    = 20
+global_route.hop_limit     = 21
+global_route.traffic_class = 22
+grh.version_tclass_flow    =  0
+grh.paylen                 =  4
+grh.sgid                   =  8
+grh.dgid                   = 24
+
+== 7. 工作完成状态码：本地保护错误 vs 远端访问错误 ==
+IBV_WC_SUCCESS        = 0
+IBV_WC_LOC_LEN_ERR    = 1
+IBV_WC_LOC_QP_OP_ERR  = 2
+IBV_WC_LOC_PROT_ERR   = 4  <- PD 不匹配走这个
+IBV_WC_WR_FLUSH_ERR   = 5
+IBV_WC_REM_INV_REQ_ERR= 9
+IBV_WC_REM_ACCESS_ERR = 10  <- 远端拿错 rkey 走这个
+
+== 8. 服务类型与访问权限枚举 ==
+IBV_QPT_RC = 2, IBV_QPT_UC = 3, IBV_QPT_UD = 4
+IBV_ACCESS_LOCAL_WRITE   = 0x1
+IBV_ACCESS_REMOTE_WRITE  = 0x2
+IBV_ACCESS_REMOTE_READ   = 0x4
+IBV_ACCESS_REMOTE_ATOMIC = 0x8
+
+### 3. ibv_alloc_pd / ibv_dealloc_pd 的导出符号（双版本 ABI）
+0000000000019ab0 T ibv_alloc_pd@@IBVERBS_1.1
+0000000000012490 T ibv_alloc_pd@IBVERBS_1.0
+0000000000012980 T ibv_create_ah@IBVERBS_1.0
+000000000001a300 T ibv_create_ah@@IBVERBS_1.1
+000000000001b370 T ibv_create_ah_from_wc@@IBVERBS_1.1
+0000000000019ae0 T ibv_dealloc_pd@@IBVERBS_1.1
+00000000000124f0 T ibv_dealloc_pd@IBVERBS_1.0
+000000000001a340 T ibv_destroy_ah@@IBVERBS_1.1
+00000000000129f0 T ibv_destroy_ah@IBVERBS_1.0
+
+### 4. 反汇编：libibverbs.so.1 里 ibv_alloc_pd 的 provider 分发
+0000000000012490 <ibv_alloc_pd@IBVERBS_1.0>:
+   12490:	endbr64
+   12494:	push   %rbp
+   12495:	mov    %rsp,%rbp
+   12498:	push   %r12
+   1249a:	mov    %rdi,%r12
+   1249d:	mov    $0x18,%edi
+   124a2:	push   %rbx
+   124a3:	call   6dc0 <malloc@plt>
+   124a8:	test   %rax,%rax
+   124ab:	je     124e0 <ibv_alloc_pd@IBVERBS_1.0+0x50>
+   124ad:	mov    0xf0(%r12),%rdi
+   124b5:	mov    %rax,%rbx
+   124b8:	call   19ab0 <ibv_alloc_pd@@IBVERBS_1.1>
+   124bd:	test   %rax,%rax
+   124c0:	je     124d8 <ibv_alloc_pd@IBVERBS_1.0+0x48>
+   124c2:	mov    %r12,(%rbx)
+   124c5:	mov    %rax,0x10(%rbx)
+   124c9:	mov    %rbx,%rax
+   124cc:	pop    %rbx
+   124cd:	pop    %r12
+   124cf:	pop    %rbp
+   124d0:	ret
+   124e2:	jmp    124c9 <ibv_alloc_pd@IBVERBS_1.0+0x39>
+
+Disassembly of section .fini:
+
+### 5. 反汇编：ibv_dealloc_pd（尾调用 provider 的 dealloc_pd）
+00000000000124f0 <ibv_dealloc_pd@IBVERBS_1.0>:
+   124f0:	endbr64
+   124f4:	push   %rbp
+   124f5:	mov    %rsp,%rbp
+   124f8:	push   %r12
+   124fa:	mov    %rdi,%r12
+   124fd:	push   %rbx
+   124fe:	mov    0x10(%rdi),%rdi
+   12502:	call   19ae0 <ibv_dealloc_pd@@IBVERBS_1.1>
+   12507:	mov    %eax,%ebx
+   12509:	test   %eax,%eax
+   1250b:	jne    12515 <ibv_dealloc_pd@IBVERBS_1.0+0x25>
+   1250d:	mov    %r12,%rdi
+   12510:	call   6950 <free@plt>
+   12515:	mov    %ebx,%eax
+   12517:	pop    %rbx
+   12518:	pop    %r12
+   1251a:	pop    %rbp
+   1251b:	ret
+
+### 6. 头文件里的原型：谁需要 PD，谁不需要
+2573:struct ibv_mr *ibv_reg_mr_iova2(struct ibv_pd *pd, void *addr, size_t length,
+2579:struct ibv_mr *ibv_reg_mr(struct ibv_pd *pd, void *addr, size_t length,
+2962:struct ibv_srq *ibv_create_srq(struct ibv_pd *pd,
+3058:struct ibv_qp *ibv_create_qp(struct ibv_pd *pd,
+3398:struct ibv_ah *ibv_create_ah(struct ibv_pd *pd, struct ibv_ah_attr *attr);
+2845:struct ibv_cq *ibv_create_cq(struct ibv_context *context, int cqe,
+
+### 7. man 页契约（ibv_alloc_pd / ibv_create_ah 的 RETURN VALUE + NOTES）
+RETURN VALUE
+       ibv_alloc_pd() returns a pointer to the allocated PD,  or
+       NULL if the request fails.
+
+       ibv_dealloc_pd()  returns  0  on success, or the value of
+       errno on failure (which indicates the failure reason).
+
+NOTES
+       ibv_dealloc_pd() may fail if any other resource is  still
+       associated with the PD being freed.
+
+SEE ALSO
+NOTES
+       If port flag IBV_QPF_GRH_REQUIRED is  set  then  ibv_cre‐
+       ate_ah()  must  be  created  with  definition  of 'struct
+       ibv_ah_attr { .is_global = 1; .grh = {...}; }'.
+
+       ibv_destroy_ah() returns 0 on success, or  the  value  of
+       errno on failure (which indicates the failure reason).
+
+SEE ALSO
