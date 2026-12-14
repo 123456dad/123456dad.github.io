@@ -60,6 +60,11 @@ SECTIONS = [
          title="大模型并行训练", desc="DP / TP / PP / SP / CP / EP 到底谁是谁", icon="brain"),
     dict(group="AI 与大模型", slug="inference-eng", src="Inference Engineering笔记",
          title="Inference Engineering", desc="推理的三层栈 · 从瓶颈判据到生产部署", icon="speedometer"),
+    dict(group="AI 与大模型", slug="deepseek", src="DeepSeek笔记",
+         title="DeepSeek 逐代模型笔记", desc="15 篇官方报告逐篇拆解 · LLM → V4.1-Flash", icon="magnify-scan"),
+    dict(group="AI 与大模型", slug="llm-reports", src="大模型技术报告",
+         title="大模型技术报告索引", desc="国产 52 + 海外 16 · 官方 arXiv 报告篇目/页数/演进",
+         icon="file-pdf-box", count=68),
     dict(group="高性能网络", slug="rdma", src="RDMA杂谈笔记",
          title="RDMA 杂谈", desc="知乎专栏全文整理 · 从协议到 verbs", icon="lan-connect"),
     dict(group="高性能网络", slug="rdma-review", src="RDMA杂谈笔记（复习版）",
@@ -226,7 +231,7 @@ def build(check_only: bool = False) -> int:
             cards.append(
                 f"-   :material-{s['icon']}:{{ .lg .middle }} __{s['title']}__\n\n"
                 f"    ---\n\n"
-                f"    {s['desc']} · **{n}** 篇\n\n"
+                f"    {s['desc']} · **{s.get('count', n)}** 篇\n\n"
                 f"    [:octicons-arrow-right-24: 阅读]({s['slug']}/index.md)\n"
             )
         cards.append("\n</div>\n")

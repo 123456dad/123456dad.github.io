@@ -210,6 +210,25 @@ nav:
           - 05 五大技术：量化、投机、缓存、并行、分离: "inference-eng/05. 五大技术：量化、投机、缓存、并行、分离.md"
           - 06 多模态：LLM 之外的五条路: "inference-eng/06. 多模态：LLM 之外的五条路.md"
           - 07 生产：从容器到客户端: "inference-eng/07. 生产：从容器到客户端.md"
+      - DeepSeek 逐代模型笔记:
+          - 总览: "deepseek/index.md"
+          - 01 DeepSeek LLM：从零训练 67B: "deepseek/01. DeepSeek LLM：从零训练 67B.md"
+          - 02 DeepSeek-Coder: "deepseek/02. DeepSeek-Coder.md"
+          - 03 DeepSeekMath: "deepseek/03. DeepSeekMath.md"
+          - 04 DeepSeek-VL: "deepseek/04. DeepSeek-VL.md"
+          - 05 DeepSeek-V2: "deepseek/05. DeepSeek-V2.md"
+          - 06 DeepSeek-Coder-V2: "deepseek/06. DeepSeek-Coder-V2.md"
+          - 07 DeepSeek-Prover-V1.5: "deepseek/07. DeepSeek-Prover-V1.5.md"
+          - 08 DeepSeek-VL2: "deepseek/08. DeepSeek-VL2.md"
+          - 09 DeepSeek-V3: "deepseek/09. DeepSeek-V3.md"
+          - 10 DeepSeek-R1: "deepseek/10. DeepSeek-R1.md"
+          - 11 DeepSeek-OCR: "deepseek/11. DeepSeek-OCR.md"
+          - 12 DeepSeek-V3.2: "deepseek/12. DeepSeek-V3.2.md"
+          - 13 DeepSeek-OCR 2: "deepseek/13. DeepSeek-OCR 2.md"
+          - 14 DeepSeek-V4: "deepseek/14. DeepSeek-V4.md"
+          - 15 DeepSeek-V4.1-Flash: "deepseek/15. DeepSeek-V4.1-Flash.md"
+      - 大模型技术报告索引:
+          - 总览: "llm-reports/index.md"
   - 高性能网络:
       - RDMA 杂谈:
           - 总览: "rdma/index.md"

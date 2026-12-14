@@ -9,7 +9,7 @@ hide:
 # 书 · 读书笔记
 
 <p>把读过的东西拆开、跑一遍、再写下来。<br>
-12 套书／专栏，123 篇，约 213 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
+14 套书／专栏，140 篇，约 232 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
 
 </div>
 
@@ -110,6 +110,22 @@ hide:
     推理的三层栈 · 从瓶颈判据到生产部署 · **8** 篇
 
     [:octicons-arrow-right-24: 阅读](inference-eng/index.md)
+
+-   :material-magnify-scan:{ .lg .middle } __DeepSeek 逐代模型笔记__
+
+    ---
+
+    15 篇官方报告逐篇拆解 · LLM → V4.1-Flash · **15** 篇
+
+    [:octicons-arrow-right-24: 阅读](deepseek/index.md)
+
+-   :material-file-pdf-box:{ .lg .middle } __大模型技术报告索引__
+
+    ---
+
+    国产 52 + 海外 16 · 官方 arXiv 报告篇目/页数/演进 · **68** 篇
+
+    [:octicons-arrow-right-24: 阅读](llm-reports/index.md)
 
 
 </div>
