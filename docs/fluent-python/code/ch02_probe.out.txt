@@ -1,0 +1,113 @@
+Python: 3.13.14 (main, Jun 11 2026, 04:04:46) [MSC v.1944 64 bit (AMD64)]
+Platform: Windows-11-10.0.26300-SP0
+
+=== 1. 序列 ABC 注册与 match/case 的序列支持 ===
+type          Sequence  MutableSequence __reversed__
+list          True      True            True
+tuple         True      False           False
+str           True      False           False
+bytes         True      False           False
+bytearray     True      True            False
+range         True      False           True
+memoryview    True      False           False
+array         True      True            False
+deque         True      True            True
+frozenset     False     False           False
+set           False     False           False
+match [*x] 结果：
+  str        -> no match
+  bytes      -> no match
+  bytearray  -> no match
+  list       -> ('sequence', [1, 2])
+  tuple      -> ('sequence', [1, 2])
+  range      -> ('sequence', [0, 1, 2])
+  memoryview -> ('sequence', [97, 98])
+  array      -> ('sequence', [1, 2])
+  deque      -> ('sequence', [1, 2])
+  set        -> no match
+  frozenset  -> no match
+tuple 没有 __reversed__? False；reversed((1,2,3)) -> [3, 2, 1]
+
+=== 2. 推导式作用域、walrus 泄漏与耗时 ===
+推导式后 x='ABC'（未被污染），codes=[65, 66, 67]
+out = [last := ord(c) for c in x] -> out=[65, 66, 67], last=67
+  注：外层 last 被整条赋值语句覆盖为 list；walrus 确实在求值期间泄漏了 67
+timeit（50000 次，min of 3）：listcomp=1.384s  filter+map=1.754s  map/comp=1.27x
+
+=== 3. 元组的记录/不可变列表两用、浅不可变与大小 ===
+a == b -> True
+b[-1].append(99) 后 a == b -> False, b=(10, 'alpha', [1, 2, 99])
+hashable((10,'alpha',(1,2)))=True  hashable((10,'alpha',[1,2]))=False
+  n=0   sys.getsizeof(tuple)=40    list=56   
+  n=1   sys.getsizeof(tuple)=48    list=72   
+  n=5   sys.getsizeof(tuple)=80    list=104  
+  n=10  sys.getsizeof(tuple)=120   list=136  
+  n=100 sys.getsizeof(tuple)=840   list=856  
+a,b,*rest = range(5) -> a=0, b=1, rest=[2, 3, 4]
+*head,b,c,d = range(5) -> head=[0, 1], b=2, c=3, d=4
+fun(*[1,2],3,*range(4,7)) -> (1, 2, 3, 4, (5, 6))
+嵌套解包 + if lon<=0 -> ['Mexico City', 'New York-Newark', 'São Paulo']
+
+=== 4. match/case 序列模式、类型自匹配与卫语句 ===
+('str-first', 'Tokyo', ['JP', 36.933, (35.689722, 139.691667)])
+('metro', 'Mexico City', (19.433333, -99.133333))
+('str-first', 'hi', [1, 2])
+classify('hello') -> no match
+hasattr(float, '__match_args__') = False
+  self-match 1.5 -> ('float', 1.5)
+  self-match 'x' -> ('other', 'x')
+  self-match True -> ('int', True)
+  self-match 3 -> ('int', 3)
+  [first, *mid, last] -> 1, [2, 3], 4 (mid 类型 list)
+  [str(name), *_, (float(lat), float(lon))] -> Mexico City, 19.433333, -99.133333
+
+=== 5. 切片对象、切片赋值与报错信息 ===
+l[:2]=[10, 20]  l[2:]=[30, 40, 50, 60]  l[:3]=[10, 20, 30]  l[3:]=[40, 50, 60]
+s[::3]='bye'  s[::-1]='elcycib'  s[::-2]='eccb'
+传给 __getitem__ 的键: [('slice', slice(1, 5, 2)), ('tuple', (1, 2))]
+l[2:5]=[20,30] -> [0, 1, 20, 30, 5, 6, 7, 8, 9]
+del l[5:7]      -> [0, 1, 20, 30, 5, 8, 9]
+l[3::2]=[11,22] -> [0, 1, 20, 11, 5, 22, 9]
+l[2:5]=100      -> TypeError: must assign iterable to extended slice
+l[2:5]=[100]    -> [0, 1, 100, 22, 9]
+l[1, 2]         -> TypeError: list indices must be integers or slices, not tuple
+l[::2]=[1]      -> ValueError: attempt to assign sequence of size 1 to extended slice of size 3
+type(...)=<class 'ellipsis'> repr(...)=Ellipsis type(...).__name__=ellipsis
+
+=== 6. + / * / += / *= 与元组 += 谜题 ===
+listcomp 棋盘: [['_', '_', '_'], ['_', '_', 'X'], ['_', '_', '_']]
+* 乘出的棋盘: [['_', '_', 'O'], ['_', '_', 'O'], ['_', '_', 'O']]
+list *= 2 后 id 不变? True -> [1, 2, 3, 1, 2, 3]
+tuple *= 2 后 id 改变? True -> (1, 2, 3, 1, 2, 3)
+元组谜题: TypeError: 'tuple' object does not support item assignment
+  异常之后 t = (1, 2, [30, 40, 50, 60])（列表已被修改）
+3.13 bytecode ops: ['RESUME', 'LOAD_NAME', 'LOAD_NAME', 'COPY', 'COPY', 'BINARY_SUBSCR', 'LOAD_NAME', 'BINARY_OP', 'SWAP', 'SWAP', 'STORE_SUBSCR', 'RETURN_CONST']
+
+=== 7. sorted / list.sort 与稳定排序 ===
+fruits                = ['grape', 'raspberry', 'apple', 'banana']
+sorted(fruits)        = ['apple', 'banana', 'grape', 'raspberry']
+sorted(key=len)       = ['grape', 'apple', 'banana', 'raspberry']
+sorted(key=len, rev)  = ['raspberry', 'banana', 'grape', 'apple']
+sorted(reverse=True)  = ['raspberry', 'grape', 'banana', 'apple']
+fruits.sort() 返回 None; fruits = ['apple', 'banana', 'grape', 'raspberry']
+
+=== 8. array.array 内存/文件与 memoryview ===
+n=100000 个 float：list(指针+float 对象)≈3200984 B；array('d') sys.getsizeof=800080 B（itemsize=8）
+array 有没有 sort: False
+sorted 重建 + bisect.insort(30) -> array('i', [1, 4, 9, 20, 30, 45, 100])
+10000 个 double tofile/fromfile：文件 80000 B，往返相等=True
+m1.tolist()=[0, 1, 2, 3, 4, 5]  m2.tolist()=[[0, 1, 2], [3, 4, 5]]  m3.tolist()=[[0, 1], [2, 3], [4, 5]]
+m2[1,1]=22; m3[1,1]=33 后 octets=array('B', [0, 1, 2, 33, 22, 5])
+多维视图: len(m2)=2 (shape=(2, 3)), m2.nbytes=6
+小端 array('h',[-2,-1,0,1,2]) -> bytes=[254, 255, 255, 255, 0, 0, 1, 0, 2, 0]
+memv_oct[5]=4 后 numbers=array('h', [-2, -1, 1024, 1, 2])
+只读 memoryview 写入 -> TypeError: cannot modify read-only memory
+
+=== 9. deque(maxlen=10) 逐步骤实测 ===
+0 初始           deque([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], maxlen=10)
+1 rotate(3)      deque([7, 8, 9, 0, 1, 2, 3, 4, 5, 6], maxlen=10)
+2 rotate(-4)     deque([1, 2, 3, 4, 5, 6, 7, 8, 9, 0], maxlen=10)
+3 appendleft(-1) deque([-1, 1, 2, 3, 4, 5, 6, 7, 8, 9], maxlen=10)
+4 extend([11,22,33])         deque([3, 4, 5, 6, 7, 8, 9, 11, 22, 33], maxlen=10)  len=10
+5 extendleft([10,20,30,40])  deque([40, 30, 20, 10, 3, 4, 5, 6, 7, 8], maxlen=10)  len=10
+maxlen 只读属性: 10
