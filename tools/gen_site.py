@@ -13,6 +13,7 @@
    - README.md 改名为 index.md（做该目录的首页）
    - 其余 *.md 原样复制，保留中文文件名（URL 由 MkDocs 自动百分号编码）
    - images/ 下的图片复制到 docs/<slug>/images/，跳过 _src/（那里面是自绘图的工程文件）
+   - code/ 下的实测脚本与输出原样复制到 docs/<slug>/code/（笔记里 `code/xxx.py` 链接才不悬空）
 2. 根目录的实验脚本（elf_*.sh / *.out.txt / pe_dll_lab.sh）复制到 docs/ 根，
    这样笔记里 `../elf_xxx.sh` 这类相对链接依然有效，访客也能直接下载脚本。
 3. 跨目录链接中的目录名按 slug 重写（例如 ../RDMA杂谈笔记/ -> ../rdma/）。
@@ -200,6 +201,14 @@ def build(check_only: bool = False) -> int:
             if not any(p.name.lower() == "readme.md" for p in md_files):
                 write_auto_index(s, dst_dir, md_files)
             total_images += copy_images(src_dir, dst_dir)
+            src_code = src_dir / "code"
+            if src_code.is_dir():
+                for f in src_code.rglob("*"):
+                    if not f.is_file():
+                        continue
+                    out = dst_dir / "code" / f.relative_to(src_code)
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(f, out)
 
         per_section.append((s, chapter_count, md_files))
 
