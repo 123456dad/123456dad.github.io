@@ -101,6 +101,6 @@
 ## 说明
 
 - 这套笔记是**概念梳理**，不是代码教程：没有贴完整训练脚本，伪代码只出现在"并行组怎么建"这类必须看顺序的地方。
-- `code/` 下有两个纯 Python 验证脚本（无第三方依赖）：`tp_check.py`（03 §7：f/g 等价性、8Φ 通信账、词表并行 CE）与 `pp_schedule_sim.py`（04 §7：GPipe / 1F1B 时间线与峰值激活）。
+- `code/` 下有四个纯 Python 验证脚本（无第三方依赖）：`tp_check.py`（03 §7：f/g 等价性、8Φ 通信账、词表并行 CE）、`pp_schedule_sim.py`（04 §7：GPipe / 1F1B 时间线与峰值激活）、`sp_check.py`（05 §7：激活值账、Ulysses All2All 转置、通信量、RS+AG 等价）、`ep_check.py`（07 §7：容量/丢 token、aux loss 梯度、ep/ep_dp 组、dispatcher 对比）。
 - 数值以 **H100 / 80GB / 混合精度 Adam / NVLink 900GB/s / 8×200Gb IB** 为默认口径；换硬件（尤其 A100 40G、H20、国产卡）结论要重算，但**判据的形式不变**。
 - 所有"经验值"（m ≥ 4p、seq ≥ 8K 才开 CP、capacity_factor 1.0~1.25）都来自论文或官方文档，不是拍脑袋；但它们是**起点**，不是结论——最终配比必须在目标集群上 profile。
