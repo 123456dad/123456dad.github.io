@@ -1,0 +1,110 @@
+# env
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+CPU(s): 16
+On-line CPU(s) list: 0-15
+Model name: AMD Ryzen 7 5800H with Radeon Graphics
+Thread(s) per core: 2
+Core(s) per socket: 8
+Socket(s): 1
+L1d cache: 256 KiB (8 instances)
+L2 cache: 4 MiB (8 instances)
+L3 cache: 16 MiB (1 instance)
+NUMA node0 CPU(s): 0-15
+
+N=1024 BS=64 OMP_max_threads=16
+
+=== A. wall clock time vs CPU time ===
+1 thread : wall=0.3672 s  cpu=0.3765 s  cpu/wall=1.03
+2 threads: wall=0.3826 s  cpu=0.7683 s  cpu/wall=2.01
+4 threads: wall=0.3810 s  cpu=1.5388 s  cpu/wall=4.04
+8 threads: wall=0.4061 s  cpu=3.2930 s  cpu/wall=8.11
+
+=== B. matmul 1024x1024 (GFLOPS = 2*N^3/t/1e9, total 2147.5 MFLOP) ===
+naive i-j-k (O2)          : 0.9328 s    2.30 GFLOPS  checksum=7.365  speedup=1.00x
+ikj (O2, cache-friendly)  : 0.1570 s   13.68 GFLOPS  checksum=7.365  speedup=5.94x
+ikj + blocked BS=64        : 0.1404 s   15.30 GFLOPS  checksum=7.365  speedup=6.65x
+ikj + OpenMP  1 threads   : 0.1274 s   16.86 GFLOPS  checksum=7.365  speedup=7.32x
+ikj + OpenMP  2 threads   : 0.0665 s   32.31 GFLOPS  checksum=7.365  speedup=14.03x
+ikj + OpenMP  4 threads   : 0.0430 s   49.94 GFLOPS  checksum=7.365  speedup=21.69x
+ikj + OpenMP  8 threads   : 0.0352 s   60.94 GFLOPS  checksum=7.365  speedup=26.47x
+ikj + OpenMP 16 threads   : 0.0269 s   79.92 GFLOPS  checksum=7.365  speedup=34.71x
+
+=== C. instruction type vs TSC ticks (n=50,000,000 iters; TSC freq in env info) ===
+add  chain: 0.0206 s  1.33 ticks/iter  x=1
+imul chain: 0.0468 s  3.01 ticks/iter  x=1
+idiv+add  : 0.1132 s  7.28 ticks/iter  x=1
+
+# objdump loop_add/loop_mul/loop_div (-O2 -march=native)
+0000000000001e40 <loop_add>:
+    1e40:	endbr64
+    1e44:	mov    %rsi,%rax
+    1e47:	test   %rdi,%rdi
+    1e4a:	jle    1e5b <loop_add+0x1b>
+    1e4c:	xor    %edx,%edx
+    1e4e:	xchg   %ax,%ax
+    1e50:	inc    %rax
+    1e53:	inc    %rdx
+    1e56:	cmp    %rdx,%rdi
+    1e59:	jne    1e50 <loop_add+0x10>
+    1e5b:	ret
+
+0000000000001e60 <loop_mul>:
+    1e60:	endbr64
+    1e64:	mov    %rsi,%rax
+    1e67:	mov    $0x3,%ecx
+    1e6c:	test   %rdi,%rdi
+    1e6f:	jle    1e8f <loop_mul+0x2f>
+    1e71:	xor    %edx,%edx
+    1e73:	data16 cs nopw 0x0(%rax,%rax,1)
+    1e7e:	xchg   %ax,%ax
+    1e80:	imul   %rcx,%rax
+    1e84:	inc    %rax
+    1e87:	inc    %rdx
+    1e8a:	cmp    %rdx,%rdi
+    1e8d:	jne    1e80 <loop_mul+0x20>
+    1e8f:	ret
+
+0000000000001e90 <loop_div>:
+    1e90:	endbr64
+    1e94:	mov    %rsi,%rax
+    1e97:	mov    $0x3,%esi
+    1e9c:	test   %rdi,%rdi
+    1e9f:	jle    1ec0 <loop_div+0x30>
+    1ea1:	xor    %ecx,%ecx
+    1ea3:	data16 cs nopw 0x0(%rax,%rax,1)
+    1eae:	xchg   %ax,%ax
+    1eb0:	cqto
+    1eb2:	idiv   %rsi
+    1eb5:	inc    %rax
+    1eb8:	inc    %rcx
+    1ebb:	cmp    %rcx,%rdi
+    1ebe:	jne    1eb0 <loop_div+0x20>
+    1ec0:	ret
+
+# objdump loop_add body (march x86-64 baseline, no native)
+0000000000001e40 <loop_add>:
+    1e40:	endbr64
+    1e44:	mov    %rsi,%rax
+    1e47:	test   %rdi,%rdi
+    1e4a:	jle    1e5d <loop_add+0x1d>
+    1e4c:	xor    %edx,%edx
+    1e4e:	xchg   %ax,%ax
+    1e50:	add    $0x1,%rax
+    1e54:	add    $0x1,%rdx
+    1e58:	cmp    %rdx,%rdi
+    1e5b:	jne    1e50 <loop_add+0x10>
+    1e5d:	ret
+# swap compiled on x86-64 (gcc -O2)
+
+swap.o:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000000000 <swap>:
+   0:	endbr64
+   4:	lea    (%rdi,%rsi,8),%rax
+   8:	movdqu (%rax),%xmm0
+   c:	shufpd $0x1,%xmm0,%xmm0
+  11:	movups %xmm0,(%rax)
+  14:	ret

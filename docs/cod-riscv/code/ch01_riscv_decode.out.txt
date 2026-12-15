@@ -1,0 +1,36 @@
+Python 3.13.14
+
+--- 逐条解码（字段取值 + 反汇编文本）---
+[1] 00000000001101011001001100010011
+    fields: opcode=0x13 rd=x6 rs1=x11 imm=3
+    decoded: slli x6, x11, 3          | 书上: slli x6, x11, 3          | 回编码一致: True
+[2] 00000000011001010000001100110011
+    fields: opcode=0x33 rd=x6 rs1=x10 rs2=x6 imm=None
+    decoded: add x6, x10, x6          | 书上: add x6, x10, x6          | 回编码一致: True
+[3] 00000000000000110011001010000011
+    fields: opcode=0x03 rd=x5 rs1=x6 imm=0
+    decoded: ld x5, 0(x6)             | 书上: ld x5, 0(x6)             | 回编码一致: True
+[4] 00000000100000110011001110000011
+    fields: opcode=0x03 rd=x7 rs1=x6 imm=8
+    decoded: ld x7, 8(x6)             | 书上: ld x7, 8(x6)             | 回编码一致: True
+[5] 00000000011100110011000000100011
+    fields: opcode=0x23 rd=xNone rs1=x6 rs2=x7 imm=0
+    decoded: sd x7, 0(x6)             | 书上: sd x7, 0(x6)             | 回编码一致: True
+[6] 00000000010100110011010000100011
+    fields: opcode=0x23 rd=xNone rs1=x6 rs2=x5 imm=8
+    decoded: sd x5, 8(x6)             | 书上: sd x5, 8(x6)             | 回编码一致: True
+[7] 00000000000000001000000001100111
+    fields: opcode=0x67 rd=x0 rs1=x1 imm=0
+    decoded: jalr x0, 0(x1)           | 书上: jalr x0, 0(x1)           | 回编码一致: True
+
+结论: 7/7 条机器码与书上汇编一致且可逆编码 = True
+
+--- 指令字段结构（验证为何不是随手编的二进制）---
+R 型 [31:25]funct7 [24:20]rs2 [19:15]rs1 [14:12]funct3 [11:7]rd [6:0]opcode
+I 型 [31:20]imm[11:0] [19:15]rs1 [14:12]funct3 [11:7]rd [6:0]opcode
+S 型 [31:25]imm[11:5] [24:20]rs2 [19:15]rs1 [14:12]funct3 [11:7]imm[4:0] [6:0]opcode
+swap 的 7 条正好是 RV64I：slli(缩短下标*8) -> add(基址+偏移) -> 2 ld -> 2 sd -> jalr(返回)
+
+--- 与 x86-64 编译器输出的对照（同一函数在 gcc 13.3 -O2 下）---
+swap 在 x86-64 上同样表现为：移位(scale*8) + add + 两次 load + 两次 store + ret，
+说明高层 C 语义可以映射到不同 ISA，而 ISA 是软件/硬件的接口——原书 §1.3 的核心论点。

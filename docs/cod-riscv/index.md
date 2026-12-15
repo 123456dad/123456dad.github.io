@@ -7,7 +7,7 @@
 
 | 文件 | 章 | 主题 | 篇幅 |
 |---|---|---|---|
-| [01. 计算机抽象及相关技术.md](01.%20计算机抽象及相关技术.md) | 第 1 章 | 计算应用分类、8 个伟大思想、程序到硬件、制造技术、**性能与 CPU 性能公式**、功耗墙、多核转变、基准测试、谬误与陷阱 | 693 行 |
+| [01. 计算机抽象及相关技术.md](01.%20计算机抽象及相关技术.md) | 第 1 章 | 计算应用分类、8 个伟大思想、程序到硬件、制造技术、**性能与 CPU 性能公式**、功耗墙、多核转变、基准测试、谬误与陷阱 | 812 行 |
 
 > 后续章节（第 2 章 指令：计算机的语言、第 3 章 计算机的算术运算 …）可继续按同样方式补入。
 
@@ -34,6 +34,24 @@
 - **响应时间 vs. 吞吐率**：前者是完成单个任务的时间，后者是单位时间完成的任务数。
 - **功耗墙**：动态功耗 ∝ `电容 × 电压² × 频率`，单核频率提升受散热与泄漏电流限制 → 多核 + 并行编程。
 - **常用基准**：SPEC CPU（性能）、SPEC power（能效），多程序结果取几何平均。
+- **三类应用**：PC / 服务器（含高端超级计算机）/ 嵌入式。
+- **2026-12 复核**：按原书扫描页重读第 1 章；新增 §12 实测（RISC-V 机器码可逆解码 7/7、1024² matmul 34.7× 叠加加速、同频下 add/imul/idiv 的 ticks 1.33/3.01/7.28），并标注 30×/5× 等口径差异。
+
+## 实测代码
+
+第 1 章的验证脚本与实测输出放在 `code/`：
+
+| 文件 | 内容 |
+|---|---|
+| [code/ch01_numbers.py](code/ch01_numbers.py) | 全章 10 组例题/表格数值复算（4 GHz、CPI 序列、0.85⁴、MIPS、Amdahl、前缀偏差、几何平均）；输出见 [ch01_numbers.out.txt](code/ch01_numbers.out.txt) |
+| [code/ch01_riscv_decode.py](code/ch01_riscv_decode.py) | 按 RISC-V 字段布局解码图 1-4 的 7 条机器码并回编码比对（7/7 一致）；输出见 [ch01_riscv_decode.out.txt](code/ch01_riscv_decode.out.txt) |
+| [code/ch01_bench.c](code/ch01_bench.c) | WSL gcc 13.3 真机基准：挂钟 vs CPU 时间、1024² matmul 的 ikj/分块/OpenMP 复合加速、add/imul/idiv 的 TSC ticks 与 CPI；输出见 [ch01_bench.out.txt](code/ch01_bench.out.txt) |
+
+```bash
+python 计算机组成与设计笔记/code/ch01_numbers.py
+python 计算机组成与设计笔记/code/ch01_riscv_decode.py
+# ch01_bench.c 需在 WSL/Linux 下：gcc -O2 -fopenmp -march=native -DN=1024 ch01_bench.c -o ch01_bench && ./ch01_bench
+```
 
 ## 使用建议
 
