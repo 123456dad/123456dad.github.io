@@ -9,7 +9,7 @@ hide:
 # 书 · 读书笔记
 
 <p>把读过的东西拆开、跑一遍、再写下来。<br>
-14 套书／专栏，143 篇，约 246 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
+16 套书／专栏，178 篇，约 281 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
 
 </div>
 
@@ -24,6 +24,14 @@ hide:
     链接、装载与库 · 全章换 x86-64 实测 · **12** 篇
 
     [:octicons-arrow-right-24: 阅读](prog-self-cultivation/index.md)
+
+-   :material-cpu-32-bit:{ .lg .middle } __汇编语言__
+
+    ---
+
+    王爽《汇编语言（第4版）》· 8086 主线 + x86-64 实测对照 · **19** 篇
+
+    [:octicons-arrow-right-24: 阅读](asm/index.md)
 
 -   :material-cpu-64-bit:{ .lg .middle } __计算机组成与设计__
 
@@ -48,6 +56,14 @@ hide:
     十代架构 → 编程模型 → 性能优化 · **1** 篇
 
     [:octicons-arrow-right-24: 阅读](cuda/index.md)
+
+-   :material-rocket-launch:{ .lg .middle } __CUDA 编程基础与实践__
+
+    ---
+
+    樊哲勇 · 14 章 · 内存层次 / 原子函数 / 流 / 统一内存 · **14** 篇
+
+    [:octicons-arrow-right-24: 阅读](cuda-base/index.md)
 
 
 </div>

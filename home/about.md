@@ -8,6 +8,8 @@
 |---|---|
 | 程序员的自我修养 | 俞甲子等《程序员的自我修养——链接、装载与库》，2008 年版，全 11 章，**已整体改写为 x86-64** |
 | 计算机组成与设计 | Patterson & Hennessy，RISC-V 版 |
+| 汇编语言 | 王爽《汇编语言（第4版）》，16 位 8086 主线，每章附 32/64 位对照与实测 |
+| CUDA 编程基础与实践 | 樊哲勇《CUDA 编程基础与实践》，14 章，附 RTX 3060 属性实测 |
 | C++20 高级编程 | Marc Gregoire, *Professional C++, 5th Edition*，第 1–11 章 |
 | 流畅的 Python | Luciano Ramalho, *Fluent Python, 2nd Edition* |
 | 编程原本 | Stepanov & McJones, *Elements of Programming* |
