@@ -61,6 +61,8 @@ SECTIONS = [
          title="编程原本", desc="Elements of Programming · 代数结构 → 算法", icon="math-integral"),
     dict(group="编程语言", slug="cppreference", src="cppreference",
          title="cppreference 速查", desc="标识符与关键字，逐条对着标准核", icon="book-open-page-variant"),
+    dict(group="AI 与大模型", slug="llm-components", src="LLM组件笔记",
+         title="LLM 组件笔记", desc="分词器 / 位置编码 / 注意力 / FFN / MoE / Norm / 残差的算法形式", icon="puzzle"),
     dict(group="AI 与大模型", slug="llm-parallel", src="大模型并行训练笔记",
          title="大模型并行训练", desc="DP / TP / PP / SP / CP / EP 到底谁是谁", icon="brain"),
     dict(group="AI 与大模型", slug="inference-eng", src="Inference Engineering笔记",

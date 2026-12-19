@@ -235,6 +235,9 @@ nav:
           - 21 函数: "cppreference/21. 函数.md"
           - 22 语句: "cppreference/22. 语句.md"
   - AI 与大模型:
+      - LLM 组件笔记:
+          - 总览: "llm-components/index.md"
+          - 01 注意力：MHA、MQA、GQA 与 MLA: "llm-components/01. 注意力：MHA、MQA、GQA 与 MLA.md"
       - 大模型并行训练:
           - 总览: "llm-parallel/index.md"
           - 01 这十个缩写根本不在同一个层级: "llm-parallel/01. 这十个缩写根本不在同一个层级.md"
