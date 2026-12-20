@@ -191,13 +191,9 @@ Philip Kiely 著，Baseten Books（2026 年第一版），259 页。全书面向
 
 ### 1. 判瓶颈
 
-```text
-GPU 的 ops:byte  = 峰值算力(FLOPS) ÷ 显存带宽(B/s)
-算法的算术强度 AI = 总运算次数 ÷ 总搬运字节数
+$$\text{GPU 的 ops:byte}=\frac{\text{峰值算力 (FLOPS)}}{\text{显存带宽 (B/s)}},\quad \text{算法的算术强度 AI}=\frac{\text{总运算次数}}{\text{总搬运字节数}}$$
 
-AI > ops:byte   → 算力受限（该提升 FLOPs / 降精度 / 融合 kernel）
-AI < ops:byte   → 带宽受限（该减少搬运 / 量化 / 缓存复用）
-```
+$\text{AI}>\text{ops:byte}\ \to$ 算力受限（该提升 FLOPs / 降精度 / 融合 kernel）；$\text{AI}<\text{ops:byte}\ \to$ 带宽受限（该减少搬运 / 量化 / 缓存复用）。
 
 **H100 FP16**：`989 TFLOPS ÷ 3.35 TB/s ≈ 295`
 **标准 attention**（N=4096, d=128, FP16）：`AI ≈ 62 < 295` → **带宽受限**
@@ -219,29 +215,27 @@ AI < ops:byte   → 带宽受限（该减少搬运 / 量化 / 缓存复用）
 
 ### 3. KV cache 每 token
 
-```text
-KV/token = 2 × n_layers × n_kv_heads × d_head × 每数值字节数
-           ↑ K 和 V 各一份                ↑ FP16 = 2
-```
+$$\text{KV/token}=2\times n_{\text{layers}}\times n_{\text{kv\_heads}}\times d_{\text{head}}\times\text{每数值字节数}$$
+
+其中系数 $2$ 是 K 和 V 各一份，FP16 时每数值字节数为 $2$。
 
 这是**从架构推出来**的算式，不是原书给的表。它的用处是：看到一个陌生模型的 config，能在一分钟内估出"1 万 token 上下文要吃掉多少显存"。
 
-```text
-例：Llama-3-70B
-   n_layers = 80, n_kv_heads = 8（GQA）, d_head = 128, FP16
-   = 2 × 80 × 8 × 128 × 2  =  327,680 字节  ≈ 320 KiB/token
-   → 32K 上下文的单条请求：320 KiB × 32,768 ≈ 10 GB
-```
+例：Llama-3-70B，$n_{\text{layers}}=80$，$n_{\text{kv\_heads}}=8$（GQA），$d_{\text{head}}=128$，FP16：
+
+$$2\times 80\times 8\times 128\times 2=327{,}680\ \text{字节}\approx 320\ \text{KiB/token}$$
+
+$32\text{K}$ 上下文的单条请求：$320\ \text{KiB}\times 32{,}768\approx 10\ \text{GB}$。
 
 > ⚠️ **GQA / MLA 会大幅改变这个数**。Llama-3-70B 用 GQA（8 个 KV 头而非 64 个），DeepSeek-V3 用 MLA（把 KV 压成低秩潜变量），所以两者的 KV 都远小于"按注意力头数直算"的结果。**65B 的老式 MHA 模型（64 个 KV 头）每 token 要 2.5 MB**——是 GQA 版的 8 倍。
 
 ### 4. 显存账
 
-```text
-模型权重 = 参数量 × 每参数字节数      （FP8 ≈ 1 GB / B 参数）
-KV cache = KV/token × 总 token 数     （并发数 × 上下文长度）
-总需求  = 权重 + KV + 激活 + 框架开销  →  向上取整到可用的实例规格
-```
+$$\begin{aligned}
+\text{模型权重}&=\text{参数量}\times\text{每参数字节数}\quad(\text{FP8}\ \approx 1\ \text{GB/B 参数}) \\
+\text{KV cache}&=\text{KV/token}\times\text{总 token 数}\quad(\text{并发数}\times\text{上下文长度}) \\
+\text{总需求}&=\text{权重}+\text{KV}+\text{激活}+\text{框架开销}\ \to\ \text{向上取整到可用的实例规格}
+\end{aligned}$$
 
 **原书给的两个必记数字**：
 
@@ -254,11 +248,13 @@ KV cache = KV/token × 总 token 数     （并发数 × 上下文长度）
 
 ### 5. 投机解码加速比
 
-```text
-E[每轮产出] = Σᵢ₌₁..γ αⁱ + α^γ        ← γ 个草稿中期望接受的 + 主模型的 1 个补充
-E[每轮成本] = 1 + γ·c                 ← 主模型 1 次前向 + γ 个草稿（c = 草稿相对成本）
-加速比      = E[每轮产出] ÷ E[每轮成本]
-```
+$$\begin{aligned}
+\mathbb{E}[\text{每轮产出}]&=\sum_{i=1}^{\gamma}\alpha^{i}+\alpha^{\gamma} \\
+\mathbb{E}[\text{每轮成本}]&=1+\gamma\cdot c \\
+\text{加速比}&=\frac{\mathbb{E}[\text{每轮产出}]}{\mathbb{E}[\text{每轮成本}]}
+\end{aligned}$$
+
+其中 $\mathbb{E}[\text{每轮产出}]$ 是 $\gamma$ 个草稿中期望接受的个数加上主模型的 $1$ 个补充；$\mathbb{E}[\text{每轮成本}]$ 是主模型 $1$ 次前向加上 $\gamma$ 个草稿（$c$ 为草稿相对成本）。
 
 | γ | α | 加速比（c=0.05） |
 |---|---|---|
@@ -272,19 +268,21 @@ E[每轮成本] = 1 + γ·c                 ← 主模型 1 次前向 + γ 个�
 
 ### 6. 模态的 token 量
 
-```text
-1 张高清图   ≈ 1,000 visual token
-1 秒电影级视频 = 24 帧 → ≈ 24,000 token
-4 秒          ≈ 96,000 token ≈ 10 万      ← 实际必须下采样
-```
+$$\begin{aligned}
+1\ \text{张高清图}&\approx 1{,}000\ \text{visual token} \\
+1\ \text{秒电影级视频}&=24\ \text{帧}\ \to\ \approx 24{,}000\ \text{token} \\
+4\ \text{秒}&\approx 96{,}000\ \text{token}\approx 10\ \text{万}\quad(\text{实际必须下采样})
+\end{aligned}$$
 
 ### 7. 图像生成的前向次数
 
-```text
-一次生成 = 步数 × 2（有/无 guidance 各一次）
-50 步     = 100 次前向
-后 20 步关 guidance = 30×2 + 20×1 = 80 次      ← 省 20%，质量通常无感
-```
+$$\begin{aligned}
+\text{一次生成}&=\text{步数}\times 2\quad(\text{有/无 guidance 各一次}) \\
+50\ \text{步}&=100\ \text{次前向} \\
+\text{后 20 步关 guidance}&=30\times 2+20\times 1=80\ \text{次}
+\end{aligned}$$
+
+省 $20\%$，质量通常无感。
 
 ### 8. 生产的关键数字
 

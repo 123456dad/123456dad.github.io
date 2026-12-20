@@ -51,35 +51,35 @@ A  B  C  |  D  E  F
 
 布尔代数用方程描述逻辑函数，所有变量只取 0 或 1，三种基本运算：
 
-```text
-或 OR：   A + B   任一为 1 则为 1（逻辑和）
-与 AND：  A · B   两个都为 1 才为 1（逻辑积）
-非 NOT：  A'      输入 0 出 1，输入 1 出 0（取反）
-```
+或 OR：$A+B$ 任一为 1 则为 1（逻辑和）。
+
+与 AND：$A\cdot B$ 两个都为 1 才为 1（逻辑积）。
+
+非 NOT：$\overline{A}$ 输入 0 出 1，输入 1 出 0（取反）。
 
 常用定律（X' 表示 X 取反）：
 
-```text
-恒等律：A + 0 = A      A · 1 = A
-0/1 律：A + 1 = 1      A · 0 = 0
-互补律：A + A' = 1     A · A' = 0
-交换律：A + B = B + A  A · B = B · A
-结合律：A + (B + C) = (A + B) + C
-        A · (B · C) = (A · B) · C
-分配律：A · (B + C) = A·B + A·C
-        A + (B · C) = (A + B) · (A + C)
-德摩根：(A + B)' = A' · B'
-        (A · B)' = A' + B'
-```
+恒等律：$A+0=A$，$A\cdot1=A$。
+
+0/1 律：$A+1=1$，$A\cdot0=0$。
+
+互补律：$A+\overline{A}=1$，$A\cdot\overline{A}=0$。
+
+交换律：$A+B=B+A$，$A\cdot B=B\cdot A$。
+
+结合律：$A+(B+C)=(A+B)+C$，$A\cdot(B\cdot C)=(A\cdot B)\cdot C$。
+
+分配律：$A\cdot(B+C)=A\cdot B+A\cdot C$，$A+(B\cdot C)=(A+B)\cdot(A+C)$。
+
+德摩根：$\overline{A+B}=\overline{A}\cdot\overline{B}$，$\overline{A\cdot B}=\overline{A}+\overline{B}$。
 
 > ⚠️ 德摩根定律是化简和门电路转换的核心："和的取反 = 取反后相乘，积的取反 = 取反后相加"。
 
 把例题写成方程：D = A + B + C，F = A·B·C。E 稍复杂，两种等价写法：
 
-```text
-E = (A·B + A·C + B·C) · (A' + B' + C')       "至少两个为真"且"非三个全真"
-E = A·B·C' + A·B'·C + A'·B·C                  "恰好两个为真"的乘积项之和
-```
+$$E=(A\cdot B+A\cdot C+B\cdot C)\cdot(\overline{A}+\overline{B}+\overline{C})\qquad \text{“至少两个为真”且“非三个全真”}$$
+
+$$E=A\cdot B\cdot\overline{C}+A\cdot\overline{B}\cdot C+\overline{A}\cdot B\cdot C\qquad \text{“恰好两个为真”的乘积项之和}$$
 
 对应的 Verilog（赋值语句描述组合逻辑，A.4 详述）：
 
@@ -136,9 +136,7 @@ I2 I1 I0 | Out7 Out6 Out5 Out4 Out3 Out2 Out1 Out0
 
 多选择器（selector 更贴切，因为输出是"从输入中挑一个"）有两个数据输入 A、B，一个**选择信号 control value** S，一个输出 C：S 为 1 选 A，为 0 选 B。逻辑方程：
 
-```text
-C = (A · S) + (B · S')
-```
+$C=(A\cdot S)+(B\cdot\overline{S})$
 
 n 个数据输入需要 ⌈log₂n⌉ 个选择信号。一个 n 选 1 多选择器由三部分构成：
 
@@ -161,13 +159,15 @@ n 个数据输入需要 ⌈log₂n⌉ 个选择信号。一个 n 选 1 多选择
 
 从真值表构造 SOP 的方法：输出为 1 的每个表项生成一个**乘积项/小项 minterm**，由全部输入（为 1 取原变量、为 0 取反变量）相与而成；把所有小项相加即得函数。例题中 D 在 001、010、100、111 四行输出为 1：
 
-```text
-001 -> A'·B'·C
-010 -> A'·B·C'
-100 -> A·B'·C'
-111 -> A·B·C
-D = A'·B'·C + A'·B·C' + A·B'·C' + A·B·C
-```
+$001\rightarrow\overline{A}\cdot\overline{B}\cdot C$
+
+$010\rightarrow\overline{A}\cdot B\cdot\overline{C}$
+
+$100\rightarrow A\cdot\overline{B}\cdot\overline{C}$
+
+$111\rightarrow A\cdot B\cdot C$
+
+$$D=\overline{A}\cdot\overline{B}\cdot C+\overline{A}\cdot B\cdot\overline{C}+A\cdot\overline{B}\cdot\overline{C}+A\cdot B\cdot C$$
 
 > ⚠️ 只有输出为真的表项才生成对应乘积项；为 0 的行不参与。
 
@@ -426,16 +426,16 @@ a  b  CarryIn | CarryOut  Sum | 注释
 
 进位输出为 1 的四种情况：
 
-```text
-CarryOut = b·CarryIn + a·CarryIn + a·b + a·b·CarryIn
-         = (b·CarryIn) + (a·CarryIn) + (a·b)      "a·b·CarryIn 已被 a·b 包含，可省"
-```
+$$\begin{aligned}
+\text{CarryOut}&=b\cdot\text{CarryIn}+a\cdot\text{CarryIn}+a\cdot b+a\cdot b\cdot\text{CarryIn}\\
+&=(b\cdot\text{CarryIn})+(a\cdot\text{CarryIn})+(a\cdot b)
+\end{aligned}$$
+
+其中 $a\cdot b\cdot\text{CarryIn}$ 已被 $a\cdot b$ 包含，可省。
 
 和 Sum：仅当一个输入为 1 或三个输入都为 1 时置位：
 
-```text
-Sum = (a'·b'·CarryIn) + (a'·b·CarryIn') + (a·b'·CarryIn') + (a·b·CarryIn)
-```
+$$\text{Sum}=(\overline{a}\cdot\overline{b}\cdot\text{CarryIn})+(\overline{a}\cdot b\cdot\overline{\text{CarryIn}})+(a\cdot\overline{b}\cdot\overline{\text{CarryIn}})+(a\cdot b\cdot\text{CarryIn})$$
 
 硬件实现：CarryOut 用三个与门分别实现三个括号项，再送或门相加；Sum 用类似结构（4 个与门加异或思想）实现。
 
@@ -462,9 +462,7 @@ ALU63: a63 b63, CarryIn63=CarryOut62 -> Result63, CarryOut63
 
 **减法 = 加上操作数的负数**。二进制补码求负的快捷方法是"每位取反再加 1"：
 
-```text
-a - b = a + (-b) = a + (b' + 1) = a + b' + 1
-```
+$a-b=a+(-b)=a+(\overline{b}+1)=a+\overline{b}+1$
 
 实现只需在 b 进入加法器前加一个 2 选 1 多选择器，由 Binvert 控制在 b 与 b' 间选择；同时把最低位 CarryIn 设为 1。当 Binvert 为 1、最低位进位为 1 时，加法器算出的正是 a - b。
 
@@ -474,9 +472,7 @@ a - b = a + (-b) = a + (b' + 1) = a + b' + 1
 
 RISC-V 的 `slt` 指令：若 rs1 < rs2 则结果最低位置 1，否则置 0，其余高位全 0。判断依据：
 
-```text
-a - b < 0  ⟺  a < b
-```
+$a-b<0\iff a<b$
 
 a - b 为负时其符号位（最高位）为 1，正好对应"小于"应为 1。做法：
 
@@ -490,15 +486,11 @@ a - b 为负时其符号位（最高位）为 1，正好对应"小于"应为 1�
 
 相等分支 beq 判断两寄存器是否相等，最简方法是算 a - b 再看结果是否为 0：
 
-```text
-(a - b = 0)  ⟹  a = b
-```
+$(a-b=0)\implies a=b$
 
 把所有输出位"或"起来再取反即得 Zero 信号：
 
-```text
-Zero = (Result63 + Result62 + ... + Result1 + Result0)'
-```
+$\text{Zero}=\overline{(\text{Result}_{63}+\text{Result}_{62}+\cdots+\text{Result}_1+\text{Result}_0)}$
 
 ### 9.4 控制线与完整 ALU
 
@@ -551,10 +543,10 @@ CarryIn 输入取决于相邻低位加法器的 CarryOut，跟踪依赖链会发
 
 任何等式都可用两级逻辑表示。外部输入只有两个操作数和最低位进位输入，理论上可仅用两级逻辑算出其余所有位的进位。第 2 位进位：
 
-```text
-c2 = (b1·c1) + (a1·c1) + (a1·b1)
-c1 = (b0·c0) + (a0·c0) + (a0·b0)
-```
+$$\begin{aligned}
+c_2&=(b_1\cdot c_1)+(a_1\cdot c_1)+(a_1\cdot b_1)\\
+c_1&=(b_0\cdot c_0)+(a_0\cdot c_0)+(a_0\cdot b_0)
+\end{aligned}$$
 
 把 c1 代入 c2 后展开成 7 项，位数再高会爆炸式增长，硬件开销不可接受。
 
@@ -562,25 +554,26 @@ c1 = (b0·c0) + (a0·c0) + (a0·b0)
 
 **超前进位加法器 carry-lookahead adder** 依赖抽象层次。把进位方程重写、提取两个公共因子：
 
-```text
-c(i+1) = b_i·c_i + a_i·c_i + a_i·b_i
-       = (a_i·b_i) + (a_i + b_i)·c_i
-       = g_i + p_i·c_i
+$$\begin{aligned}
+c_{i+1}&=b_i\cdot c_i+a_i\cdot c_i+a_i\cdot b_i\\
+&=(a_i\cdot b_i)+(a_i+b_i)\cdot c_i\\
+&=g_i+p_i\cdot c_i
+\end{aligned}$$
 
-生成 generate： g_i = a_i·b_i    （本位自己产生进位，与 c_i 无关）
-传播 propagate： p_i = a_i + b_i  （把低位进位传播到高位）
-```
+生成 generate：$g_i=a_i\cdot b_i$（本位自己产生进位，与 $c_i$ 无关）。
+
+传播 propagate：$p_i=a_i+b_i$（把低位进位传播到高位）。
 
 含义：若 g_i = 1，无论进位输入为何都产生进位输出；若 g_i = 0 且 p_i = 1，则把进位输入直接传出去。只要 g_i 为 1，或 p_i 与 CarryIn_i 同时为 1，则 c(i+1) 为 1。这就像多米诺骨牌：相邻骨牌间无间隙时，推倒一块会让远处所有块依次倒下。
 
 4 位超前进位方程：
 
-```text
-c1 = g0 + (p0·c0)
-c2 = g1 + (p1·g0) + (p1·p0·c0)
-c3 = g2 + (p2·g1) + (p2·p1·g0) + (p2·p1·p0·c0)
-c4 = g3 + (p3·g2) + (p3·p2·g1) + (p3·p2·p1·g0) + (p3·p2·p1·p0·c0)
-```
+$$\begin{aligned}
+c_1&=g_0+(p_0\cdot c_0)\\
+c_2&=g_1+(p_1\cdot g_0)+(p_1\cdot p_0\cdot c_0)\\
+c_3&=g_2+(p_2\cdot g_1)+(p_2\cdot p_1\cdot g_0)+(p_2\cdot p_1\cdot p_0\cdot c_0)\\
+c_4&=g_3+(p_3\cdot g_2)+(p_3\cdot p_2\cdot g_1)+(p_3\cdot p_2\cdot p_1\cdot g_0)+(p_3\cdot p_2\cdot p_1\cdot p_0\cdot c_0)
+\end{aligned}$$
 
 > 📌 说明：可用"水管与阀门"类比：g_i 是产生水的阀门，p_i 是让上游水流过的阀门，c_i 是管道是否满。即使这样简化，方程仍随位数变长（16 位已经很长），需要更高层次抽象。
 
@@ -588,26 +581,30 @@ c4 = g3 + (p3·g2) + (p3·p2·g1) + (p3·p2·p1·g0) + (p3·p2·p1·p0·c0)
 
 把一个 4 位加法器连同其超前进位逻辑视为单个构建块，再用同样机制把 4 个这样的块连成 16 位加法器。为在更高层次做超前进位，传播和生成信号也需在组级重新定义：
 
-```text
 超级传播（组内每一位都传播进位）：
-P0 = p3·p2·p1·p0      P1 = p7·p6·p5·p4
-P2 = p11·p10·p9·p8    P3 = p15·p14·p13·p12
+
+$$\begin{aligned}
+P_0&=p_3\cdot p_2\cdot p_1\cdot p_0 & P_1&=p_7\cdot p_6\cdot p_5\cdot p_4\\
+P_2&=p_{11}\cdot p_{10}\cdot p_9\cdot p_8 & P_3&=p_{15}\cdot p_{14}\cdot p_{13}\cdot p_{12}
+\end{aligned}$$
 
 超级生成（关注每组最高位是否有进位）：
-G0 = g3 + (p3·g2) + (p3·p2·g1) + (p3·p2·p1·g0)
-G1 = g7 + (p7·g6) + (p7·p6·g5) + (p7·p6·p5·g4)
-G2 = g11 + (p11·g10) + (p11·p10·g9) + (p11·p10·p9·g8)
-G3 = g15 + (p15·g14) + (p15·p14·g13) + (p15·p14·p13·g12)
-```
+
+$$\begin{aligned}
+G_0&=g_3+(p_3\cdot g_2)+(p_3\cdot p_2\cdot g_1)+(p_3\cdot p_2\cdot p_1\cdot g_0)\\
+G_1&=g_7+(p_7\cdot g_6)+(p_7\cdot p_6\cdot g_5)+(p_7\cdot p_6\cdot p_5\cdot g_4)\\
+G_2&=g_{11}+(p_{11}\cdot g_{10})+(p_{11}\cdot p_{10}\cdot g_9)+(p_{11}\cdot p_{10}\cdot p_9\cdot g_8)\\
+G_3&=g_{15}+(p_{15}\cdot g_{14})+(p_{15}\cdot p_{14}\cdot g_{13})+(p_{15}\cdot p_{14}\cdot p_{13}\cdot g_{12})
+\end{aligned}$$
 
 16 位加法器每个 4 位组的进位方程，与 4 位加法器每一位的形式完全对应：
 
-```text
-C1 = G0 + (P0·c0)
-C2 = G1 + (P1·G0) + (P1·P0·c0)
-C3 = G2 + (P2·G1) + (P2·P1·G0) + (P2·P1·P0·c0)
-C4 = G3 + (P3·G2) + (P3·P2·G1) + (P3·P2·P1·G0) + (P3·P2·P1·P0·c0)
-```
+$$\begin{aligned}
+C_1&=G_0+(P_0\cdot c_0)\\
+C_2&=G_1+(P_1\cdot G_0)+(P_1\cdot P_0\cdot c_0)\\
+C_3&=G_2+(P_2\cdot G_1)+(P_2\cdot P_1\cdot G_0)+(P_2\cdot P_1\cdot P_0\cdot c_0)\\
+C_4&=G_3+(P_3\cdot G_2)+(P_3\cdot P_2\cdot G_1)+(P_3\cdot P_2\cdot P_1\cdot G_0)+(P_3\cdot P_2\cdot P_1\cdot P_0\cdot c_0)
+\end{aligned}$$
 
 ```text
 16 位加法器 = 4 个 4 位超前进位 ALU 块 + 1 个超前进位单元
@@ -626,19 +623,18 @@ C4 = G3 + (P3·G2) + (P3·P2·G1) + (P3·P2·P1·G0) + (P3·P2·P1·P0·c0)
 
 以两个 16 位数为例（位序 15→0），先按 4 位一组算出每组的 $P$ 和 $G$：
 
-```text
-P3 = 1·1·1·1 = 1    P2 = 1·1·1·1 = 1    P1 = 1·1·1·1 = 1    P0 = 1·0·1·1 = 0
-G0 = g3 + p3·g2 + p3·p2·g1 + p3·p2·p1·g0 = 0
-G1 = g7 + p7·g6 + p7·p6·g5 + p7·p6·p5·g4 = 1
-G2 = g11 + p11·g10 + p11·p10·g9 + p11·p10·p9·g8 = 0
-G3 = g15 + p15·g14 + p15·p14·g13 + p15·p14·p13·g12 = 0
-```
+$P_3=1\cdot1\cdot1\cdot1=1$，$P_2=1\cdot1\cdot1\cdot1=1$，$P_1=1\cdot1\cdot1\cdot1=1$，$P_0=1\cdot0\cdot1\cdot1=0$。
+
+$$\begin{aligned}
+G_0&=g_3+p_3\cdot g_2+p_3\cdot p_2\cdot g_1+p_3\cdot p_2\cdot p_1\cdot g_0=0\\
+G_1&=g_7+p_7\cdot g_6+p_7\cdot p_6\cdot g_5+p_7\cdot p_6\cdot p_5\cdot g_4=1\\
+G_2&=g_{11}+p_{11}\cdot g_{10}+p_{11}\cdot p_{10}\cdot g_9+p_{11}\cdot p_{10}\cdot p_9\cdot g_8=0\\
+G_3&=g_{15}+p_{15}\cdot g_{14}+p_{15}\cdot p_{14}\cdot g_{13}+p_{15}\cdot p_{14}\cdot p_{13}\cdot g_{12}=0
+\end{aligned}$$
 
 最终进位：
 
-```text
-CarryOut15 (C4) = G3 + P3·G2 + P3·P2·G1 + P3·P2·P1·G0 + P3·P2·P1·P0·c0 = 1
-```
+$$\text{CarryOut}_{15}\ (C_4)=G_3+P_3\cdot G_2+P_3\cdot P_2\cdot G_1+P_3\cdot P_2\cdot P_1\cdot G_0+P_3\cdot P_2\cdot P_1\cdot P_0\cdot c_0=1$$
 
 > ⚠️ 易错点：教材里 $p_i$ 用**或** $a_i+b_i$ 定义（不是异或）。超前进位里"传播"只需"至少有一个 1"即可把进位传下去，异或仅用于求和位。
 
@@ -786,10 +782,9 @@ DRAM 用**单管 + 电容**存储一位：字线选中导通管，把电容接�
 
 实现上：状态寄存器（state register）保存当前状态，组合逻辑计算次态与输出；可用 PLA 由状态表/输出表自动生成，也可用 CAD 工具从图形/文本描述综合。给状态分配二进制码叫**状态分配**（state assignment），如两状态分配 NSgreen=0、EWgreen=1（只需 1 位）：
 
-```text
-NextState = (CurrentState·EWcar) + (CurrentState·~NScar)
-输出：NSlite = ~CurrentState    EWlite = CurrentState
-```
+$$\text{NextState}=(\text{CurrentState}\cdot\text{EWcar})+(\text{CurrentState}\cdot\overline{\text{NScar}})$$
+
+输出：$\text{NSlite}=\overline{\text{CurrentState}}$，$\text{EWlite}=\text{CurrentState}$。
 
 > 📌 说明：FSM 有三种等价表示——状态图（节点=状态，弧标输入条件）、状态表（当前状态+输入 → 次态）、次态方程。CAD 流程通常是"先画图/写表，再自动生成优化电路"。
 
@@ -844,9 +839,7 @@ endmodule
 
 边沿触发的正确性前提是"时钟同时到达、周期足够长"。周期下限由三个延迟决定：
 
-```text
-T_clock ≥ t_prop + t_combinational + t_setup
-```
+$T_\text{clock}\ge t_\text{prop}+t_\text{combinational}+t_\text{setup}$
 
 - $t_{prop}$：触发器传播延迟，也叫 clock-to-Q，信号从输入传播到输出的时间。
 - $t_{combinational}$：两个触发器之间组合逻辑的最长延迟。
@@ -854,8 +847,9 @@ T_clock ≥ t_prop + t_combinational + t_setup
 
 ```text
 FF1.Q --[t_prop]--> 组合逻辑 --[t_combinational]--> FF2.D --[t_setup]--> 下一个时钟沿
-约束：T_clock >= t_prop + t_combinational + t_setup（若计入时钟扭曲再加 t_skew）
 ```
+
+约束：$T_\text{clock}\ge t_\text{prop}+t_\text{combinational}+t_\text{setup}$（若计入时钟扭曲再加 $t_\text{skew}$）。
 
 > ⚠️ 这里默认已满足保持时间（现代设计中几乎不是问题）。 clock skew（时钟扭曲）才是隐藏杀手：两个状态元件看到时钟沿的绝对时间差，由走线延迟不同造成。扭曲过大时前级信号会在后级时钟沿前就变化，引发错误；考虑最坏扭斜后约束变为 $T \ge t_{prop}+t_{combinational}+t_{setup}+t_{skew}$。
 
