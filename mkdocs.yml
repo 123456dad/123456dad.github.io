@@ -168,6 +168,8 @@ nav:
       - CUDA 与 GPU 架构:
           - 总览: "cuda/index.md"
           - 0 架构基础: "cuda/0. 架构基础.md"
+          - 1 CUDA编译流程: "cuda/1. CUDA编译流程.md"
+          - 2 CUDA的执行模型: "cuda/2. CUDA的执行模型.md"
       - CUDA 编程基础与实践:
           - 总览: "cuda-base/index.md"
           - 01 GPU硬件与CUDA程序开发工具: "cuda-base/01. GPU硬件与CUDA程序开发工具.md"

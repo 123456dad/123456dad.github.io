@@ -1,28 +1,28 @@
 # DeepSeek 逐代模型技术笔记
 
 > 源材料：DeepSeek 官方 arXiv 技术报告 15 篇（本地 PDF 在 `../大模型技术报告/DeepSeek/`）。
-> 本目录按"一代模型一篇"整理，共 **15 篇**、约 **7483 行**。每篇的结构统一为：速览表 → 关键技术逐节拆解 → 论文原图引用 → 结果数据 → 局限 → 小结与易错点。
-> 所有图片均从 PDF 原位渲染裁出（`images/`），未使用二次绘制；论文没有给出示意图的地方用 ASCII 结构图或表格重述。
+> 本目录按"一代模型一篇"整理，共 **15 篇**、约 **7395 行**。每篇的结构统一为：速览表 → 结构总览图 → 关键技术逐节拆解 → 论文原图引用 → 结果数据 → 局限 → 小结与易错点。
+> 图片分三类（共 71 张，均在 `images/`）：论文原图从 PDF 原位渲染裁出（55 张）；10 张结构总览图按 Sebastian Raschka《LLM Architecture Gallery》风格用 draw.io 自绘（源文件 `images/_src/*.drawio`）；6 张直接取自该画廊的原图（V3 / R1 / V3.2 / V4-Flash / V4-Pro / V4.1-Flash）。表格里的公式统一用 LaTeX 行内公式（`$...$`）呈现；自绘结构图里的公式用 matplotlib mathtext（Computer Modern）渲染成数学字体，draw.io 源文件里对应为 Cambria Math/Times 斜体 + 上下标的 HTML 标签。
 
 ## 目录
 
 | #   | 模型                                                    | 报告      | 核心贡献                                                                            | 行数  |
 | --- | ----------------------------------------------------- | ------- | ------------------------------------------------------------------------------- | --- |
-| 01  | [DeepSeek LLM](01.%20DeepSeek%20LLM：从零训练%2067B.md)    | 2024-01 | 从零训 67B；`M_opt ∝ C^0.5243`、`D_opt ∝ C^0.4757`；数据质量改变 scaling 指数；多步学习率调度换实验可复用   | 496 |
-| 02  | [DeepSeek-Coder](02.%20DeepSeek-Coder.md)             | 2024-01 | 仓库级依赖解析 + 改良拓扑排序；FIM 的 PSM/SPM 消融（最终 50% PSM）                                   | 378 |
-| 03  | [DeepSeekMath](03.%20DeepSeekMath.md)                 | 2024-02 | fastText 自举式数学语料挖掘（120B token）；**GRPO 诞生**；统一 RL 范式                             | 459 |
-| 04  | [DeepSeek-VL](04.%20DeepSeek-VL.md)                   | 2024-03 | SigLIP-L + SAM-B 双编码器；连接器容量瓶颈；语言:多模态 = 7:3                                      | 357 |
-| 05  | [DeepSeek-V2](05.%20DeepSeek-V2.md)                   | 2024-05 | **MLA**（低秩 KV 压缩 + 解耦 RoPE）；DeepSeekMoE 三重均衡；训练省 42.5%                          | 685 |
-| 06  | [DeepSeek-Coder-V2](06.%20DeepSeek-Coder-V2.md)       | 2024-06 | 从 V2 续训 6T；86 → 338 种语言；128K；编译器/测试反馈做 RL；HumanEval 90.2 / SWE-Bench 12.7 的能力断层 | 352 |
-| 07  | [DeepSeek-Prover-V1.5](07.%20DeepSeek-Prover-V1.5.md) | 2024-08 | Lean 4 验证作 0/1 奖励；GRPO + RLPAF；RMaxTS；truncate-and-resume                       | 489 |
-| 08  | [DeepSeek-VL2](08.%20DeepSeek-VL2.md)                 | 2024-12 | **Dynamic Tiling**（`m·n ≤ 9`）；单塔 SigLIP-SO400M-384；2×2 pixel shuffle            | 410 |
-| 09  | [DeepSeek-V3](09.%20DeepSeek-V3.md)                   | 2024-12 | 671B/37B；Sigmoid 路由 + **auxiliary-loss-free**；MTP；FP8；DualPipe；2.788M GPU 时     | 972 |
-| 10  | [DeepSeek-R1](10.%20DeepSeek-R1.md)                   | 2025-01 | R1-Zero 纯规则奖励 RL；`R = R_acc + R_format`；aha moment；五阶段流水线                       | 381 |
-| 11  | [DeepSeek-OCR](11.%20DeepSeek-OCR.md)                 | 2025-10 | 光学上下文压缩；DeepEncoder；10× 压缩约 97% 解码精度                                            | 345 |
-| 12  | [DeepSeek-V3.2](12.%20DeepSeek-V3.2.md)               | 2025-12 | **DSA**（lightning indexer + top-k）；规模化 GRPO 的四根稳定栓                              | 343 |
-| 13  | [DeepSeek-OCR 2](13.%20DeepSeek-OCR%202.md)           | 2026-01 | DeepEncoder V2；causal flow query 做视觉因果流；阅读顺序 ED 0.085→0.057                     | 334 |
-| 14  | [DeepSeek-V4](14.%20DeepSeek-V4.md)                   | 2026-04 | **CSA/HCA 混合注意力 + mHC + Muon**；1M 上下文，KV 仅 V3.2 的 10%                           | 731 |
-| 15  | [DeepSeek-V4.1-Flash](15.%20DeepSeek-V4.1-Flash.md)   | 2026-09 | **CED + CSA2 跨层复用 + FP4 KV**；890 bytes/token；prefill 8B / decode 16B            | 751 |
+| 01  | [DeepSeek LLM](01.%20DeepSeek%20LLM：从零训练%2067B.md)    | 2024-01 | 从零训 67B；`M_opt ∝ C^0.5243`、`D_opt ∝ C^0.4757`；数据质量改变 scaling 指数；多步学习率调度换实验可复用   | 498 |
+| 02  | [DeepSeek-Coder](02.%20DeepSeek-Coder.md)             | 2024-01 | 仓库级依赖解析 + 改良拓扑排序；FIM 的 PSM/SPM 消融（最终 50% PSM）                                   | 381 |
+| 03  | [DeepSeekMath](03.%20DeepSeekMath.md)                 | 2024-02 | fastText 自举式数学语料挖掘（120B token）；**GRPO 诞生**；统一 RL 范式                             | 462 |
+| 04  | [DeepSeek-VL](04.%20DeepSeek-VL.md)                   | 2024-03 | SigLIP-L + SAM-B 双编码器；连接器容量瓶颈；语言:多模态 = 7:3                                      | 359 |
+| 05  | [DeepSeek-V2](05.%20DeepSeek-V2.md)                   | 2024-05 | **MLA**（低秩 KV 压缩 + 解耦 RoPE）；DeepSeekMoE 三重均衡；训练省 42.5%                          | 675 |
+| 06  | [DeepSeek-Coder-V2](06.%20DeepSeek-Coder-V2.md)       | 2024-06 | 从 V2 续训 6T；86 → 338 种语言；128K；编译器/测试反馈做 RL；HumanEval 90.2 / SWE-Bench 12.7 的能力断层 | 356 |
+| 07  | [DeepSeek-Prover-V1.5](07.%20DeepSeek-Prover-V1.5.md) | 2024-08 | Lean 4 验证作 0/1 奖励；GRPO + RLPAF；RMaxTS；truncate-and-resume                       | 480 |
+| 08  | [DeepSeek-VL2](08.%20DeepSeek-VL2.md)                 | 2024-12 | **Dynamic Tiling**（`m·n ≤ 9`）；单塔 SigLIP-SO400M-384；2×2 pixel shuffle            | 392 |
+| 09  | [DeepSeek-V3](09.%20DeepSeek-V3.md)                   | 2024-12 | 671B/37B；Sigmoid 路由 + **auxiliary-loss-free**；MTP；FP8；DualPipe；2.788M GPU 时     | 908 |
+| 10  | [DeepSeek-R1](10.%20DeepSeek-R1.md)                   | 2025-01 | R1-Zero 纯规则奖励 RL；`R = R_acc + R_format`；aha moment；五阶段流水线                       | 373 |
+| 11  | [DeepSeek-OCR](11.%20DeepSeek-OCR.md)                 | 2025-10 | 光学上下文压缩；DeepEncoder；10× 压缩约 97% 解码精度                                            | 341 |
+| 12  | [DeepSeek-V3.2](12.%20DeepSeek-V3.2.md)               | 2025-12 | **DSA**（lightning indexer + top-k）；规模化 GRPO 的四根稳定栓                              | 349 |
+| 13  | [DeepSeek-OCR 2](13.%20DeepSeek-OCR%202.md)           | 2026-01 | DeepEncoder V2；causal flow query 做视觉因果流；阅读顺序 ED 0.085→0.057                     | 340 |
+| 14  | [DeepSeek-V4](14.%20DeepSeek-V4.md)                   | 2026-04 | **CSA/HCA 混合注意力 + mHC + Muon**；1M 上下文，KV 仅 V3.2 的 10%                           | 742 |
+| 15  | [DeepSeek-V4.1-Flash](15.%20DeepSeek-V4.1-Flash.md)   | 2026-09 | **CED + CSA2 跨层复用 + FP4 KV**；890 bytes/token；prefill 8B / decode 16B            | 739 |
 
 ## 主线：一条"让每个 token 更便宜地看到更多 token"的演进
 
@@ -111,13 +111,33 @@
 > 2. **"等于 GQA 2.25 组"是元素数口径**，不是"只省 6.7%"，也不是"2.25 倍元素"。
 > 3. **V3 每 token 的 KV 是 576 个数/层、61 层共 70,272 字节**，不是"576 字节"。另有文章写成"V3 的 KV 从 4GB 降到 256MB、省 93.75%"，那是把 V2 的 93.3% 与别的数字拼在一起，不可引用。
 
+## 结构总览图（LLM Architecture Gallery 风格）
+
+每篇速览之后都放了一张模型结构总览图，参考 [Sebastian Raschka, LLM Architecture Gallery](https://sebastianraschka.com/llm-architecture-gallery/) 的画法（Comic Sans 风格、模块连线、按层叠放、标注关键数值）：
+
+| 来源 | 篇目 | 说明 |
+|---|---|---|
+| **画廊原图**（6 张） | [09 V3](09.%20DeepSeek-V3.md)、[10 R1](10.%20DeepSeek-R1.md)、[12 V3.2](12.%20DeepSeek-V3.2.md)、[14 V4](14.%20DeepSeek-V4.md)（Flash / Pro 各一张）、[15 V4.1-Flash](15.%20DeepSeek-V4.1-Flash.md) | 直接采用画廊同款结构图，并缩放到 2200 px 宽统一尺寸 |
+| **draw.io 自绘**（10 张） | [01](01.%20DeepSeek%20LLM：从零训练%2067B.md)、[02](02.%20DeepSeek-Coder.md)、[03](03.%20DeepSeekMath.md)、[04](04.%20DeepSeek-VL.md)、[05](05.%20DeepSeek-V2.md)、[06](06.%20DeepSeek-Coder-V2.md)、[07](07.%20DeepSeek-Prover-V1.5.md)、[08](08.%20DeepSeek-VL2.md)、[11](11.%20DeepSeek-OCR.md)、[13](13.%20DeepSeek-OCR%202.md) | 画廊未收录这些早期/细分模型，按同一风格绘制；源文件为 `images/_src/deepseek-XX-arch-gallery.drawio`，可在 draw.io 中直接编辑 |
+
+自绘图的生成脚本是 `images/_src/build_arch.py`（几何库 `archlib.py`），同一份坐标模型同时导出 `.drawio` 和 Chrome 无头截图 PNG：
+
+```bash
+C:/Users/Pengruoyu/.workbuddy/binaries/python/envs/default/Scripts/python.exe images/_src/build_arch.py 01 05 08
+```
+
+文本里用 `$...$` 包住公式（如 `$c_{KV} = W_{DKV}\,h_t$`）：导出 PNG 时由 `archlib.py` 调用 matplotlib mathtext（`mathtext.fontset=cm`，需 `matplotlib`）按字号渲染成透明底数学图像；导出 `.drawio` 时转成 Cambria Math/Times 斜体 + `<sub>/<sup>` 的 HTML 标签。
+
+此外，所有笔记表格中的公式已统一改用 LaTeX 行内公式（`$...$`）呈现，特殊 token 与命令行片段仍保留代码样式。
+
 ## 本目录结构
 
 ```text
 DeepSeek笔记/
 ├── README.md              本文件
 ├── 01. … 15. *.md         15 篇模型笔记
-├── images/                从论文 PDF 原位渲染裁出的图（55 张），命名 <model>-figN-<语义>.png
+├── images/                71 张图：论文原图 55 + 画廊原图 6 + 自绘结构图 10
+│   └── _src/              自绘结构图源文件：*.drawio + archlib.py + build_arch.py
 ├── _raw/                  每篇报告的抽取产物
 │   └── <slug>/
 │       ├── text.md        逐页全文（<<<PAGE n>>> 分隔）
@@ -147,4 +167,4 @@ python _tools/_extract.py "../大模型技术报告/DeepSeek/DeepSeek-V4.pdf" De
 - **只关心某一代**：直接进对应篇，`0. 本篇速览` + `小结与易错点` 两头读。
 - **只关心某个机制**（比如 MLA 到底怎么省 KV）：走上面"关键概念索引"，从首次出现的篇进去，再顺着"后续演进"列往下读。
 - **想看懂 MLA**：从 [05 篇](05.%20DeepSeek-V2.md) 第 2 节读（首发处，推导最完整），再看 [09 篇 2.1.1 / 2.1.2](09.%20DeepSeek-V3.md) 的量级与 roofline 视角。
-- 各篇篇幅 320–972 行不等，长的是 V3（组件多、耦合强）、V4 与 V4.1（架构组件互相牵制，且带完整数据表）。
+- 各篇篇幅 340–908 行不等，长的是 V3（组件多、耦合强）、V4 与 V4.1（架构组件互相牵制，且带完整数据表）。
