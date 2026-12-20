@@ -6,23 +6,23 @@
 
 ## 目录
 
-| # | 模型 | 报告 | 核心贡献 | 行数 |
-|---|---|---|---|---|
-| 01 | [DeepSeek LLM](01.%20DeepSeek%20LLM：从零训练%2067B.md) | 2024-01 | 从零训 67B；`M_opt ∝ C^0.5243`、`D_opt ∝ C^0.4757`；数据质量改变 scaling 指数；多步学习率调度换实验可复用 | 496 |
-| 02 | [DeepSeek-Coder](02.%20DeepSeek-Coder.md) | 2024-01 | 仓库级依赖解析 + 改良拓扑排序；FIM 的 PSM/SPM 消融（最终 50% PSM） | 378 |
-| 03 | [DeepSeekMath](03.%20DeepSeekMath.md) | 2024-02 | fastText 自举式数学语料挖掘（120B token）；**GRPO 诞生**；统一 RL 范式 | 459 |
-| 04 | [DeepSeek-VL](04.%20DeepSeek-VL.md) | 2024-03 | SigLIP-L + SAM-B 双编码器；连接器容量瓶颈；语言:多模态 = 7:3 | 357 |
-| 05 | [DeepSeek-V2](05.%20DeepSeek-V2.md) | 2024-05 | **MLA**（低秩 KV 压缩 + 解耦 RoPE）；DeepSeekMoE 三重均衡；训练省 42.5% | 685 |
-| 06 | [DeepSeek-Coder-V2](06.%20DeepSeek-Coder-V2.md) | 2024-06 | 从 V2 续训 6T；86 → 338 种语言；128K；编译器/测试反馈做 RL；HumanEval 90.2 / SWE-Bench 12.7 的能力断层 | 352 |
-| 07 | [DeepSeek-Prover-V1.5](07.%20DeepSeek-Prover-V1.5.md) | 2024-08 | Lean 4 验证作 0/1 奖励；GRPO + RLPAF；RMaxTS；truncate-and-resume | 489 |
-| 08 | [DeepSeek-VL2](08.%20DeepSeek-VL2.md) | 2024-12 | **Dynamic Tiling**（`m·n ≤ 9`）；单塔 SigLIP-SO400M-384；2×2 pixel shuffle | 410 |
-| 09 | [DeepSeek-V3](09.%20DeepSeek-V3.md) | 2024-12 | 671B/37B；Sigmoid 路由 + **auxiliary-loss-free**；MTP；FP8；DualPipe；2.788M GPU 时 | 972 |
-| 10 | [DeepSeek-R1](10.%20DeepSeek-R1.md) | 2025-01 | R1-Zero 纯规则奖励 RL；`R = R_acc + R_format`；aha moment；五阶段流水线 | 381 |
-| 11 | [DeepSeek-OCR](11.%20DeepSeek-OCR.md) | 2025-10 | 光学上下文压缩；DeepEncoder；10× 压缩约 97% 解码精度 | 345 |
-| 12 | [DeepSeek-V3.2](12.%20DeepSeek-V3.2.md) | 2025-12 | **DSA**（lightning indexer + top-k）；规模化 GRPO 的四根稳定栓 | 343 |
-| 13 | [DeepSeek-OCR 2](13.%20DeepSeek-OCR%202.md) | 2026-01 | DeepEncoder V2；causal flow query 做视觉因果流；阅读顺序 ED 0.085→0.057 | 334 |
-| 14 | [DeepSeek-V4](14.%20DeepSeek-V4.md) | 2026-04 | **CSA/HCA 混合注意力 + mHC + Muon**；1M 上下文，KV 仅 V3.2 的 10% | 731 |
-| 15 | [DeepSeek-V4.1-Flash](15.%20DeepSeek-V4.1-Flash.md) | 2026-09 | **CED + CSA2 跨层复用 + FP4 KV**；890 bytes/token；prefill 8B / decode 16B | 751 |
+| #   | 模型                                                    | 报告      | 核心贡献                                                                            | 行数  |
+| --- | ----------------------------------------------------- | ------- | ------------------------------------------------------------------------------- | --- |
+| 01  | [DeepSeek LLM](01.%20DeepSeek%20LLM：从零训练%2067B.md)    | 2024-01 | 从零训 67B；`M_opt ∝ C^0.5243`、`D_opt ∝ C^0.4757`；数据质量改变 scaling 指数；多步学习率调度换实验可复用   | 496 |
+| 02  | [DeepSeek-Coder](02.%20DeepSeek-Coder.md)             | 2024-01 | 仓库级依赖解析 + 改良拓扑排序；FIM 的 PSM/SPM 消融（最终 50% PSM）                                   | 378 |
+| 03  | [DeepSeekMath](03.%20DeepSeekMath.md)                 | 2024-02 | fastText 自举式数学语料挖掘（120B token）；**GRPO 诞生**；统一 RL 范式                             | 459 |
+| 04  | [DeepSeek-VL](04.%20DeepSeek-VL.md)                   | 2024-03 | SigLIP-L + SAM-B 双编码器；连接器容量瓶颈；语言:多模态 = 7:3                                      | 357 |
+| 05  | [DeepSeek-V2](05.%20DeepSeek-V2.md)                   | 2024-05 | **MLA**（低秩 KV 压缩 + 解耦 RoPE）；DeepSeekMoE 三重均衡；训练省 42.5%                          | 685 |
+| 06  | [DeepSeek-Coder-V2](06.%20DeepSeek-Coder-V2.md)       | 2024-06 | 从 V2 续训 6T；86 → 338 种语言；128K；编译器/测试反馈做 RL；HumanEval 90.2 / SWE-Bench 12.7 的能力断层 | 352 |
+| 07  | [DeepSeek-Prover-V1.5](07.%20DeepSeek-Prover-V1.5.md) | 2024-08 | Lean 4 验证作 0/1 奖励；GRPO + RLPAF；RMaxTS；truncate-and-resume                       | 489 |
+| 08  | [DeepSeek-VL2](08.%20DeepSeek-VL2.md)                 | 2024-12 | **Dynamic Tiling**（`m·n ≤ 9`）；单塔 SigLIP-SO400M-384；2×2 pixel shuffle            | 410 |
+| 09  | [DeepSeek-V3](09.%20DeepSeek-V3.md)                   | 2024-12 | 671B/37B；Sigmoid 路由 + **auxiliary-loss-free**；MTP；FP8；DualPipe；2.788M GPU 时     | 972 |
+| 10  | [DeepSeek-R1](10.%20DeepSeek-R1.md)                   | 2025-01 | R1-Zero 纯规则奖励 RL；`R = R_acc + R_format`；aha moment；五阶段流水线                       | 381 |
+| 11  | [DeepSeek-OCR](11.%20DeepSeek-OCR.md)                 | 2025-10 | 光学上下文压缩；DeepEncoder；10× 压缩约 97% 解码精度                                            | 345 |
+| 12  | [DeepSeek-V3.2](12.%20DeepSeek-V3.2.md)               | 2025-12 | **DSA**（lightning indexer + top-k）；规模化 GRPO 的四根稳定栓                              | 343 |
+| 13  | [DeepSeek-OCR 2](13.%20DeepSeek-OCR%202.md)           | 2026-01 | DeepEncoder V2；causal flow query 做视觉因果流；阅读顺序 ED 0.085→0.057                     | 334 |
+| 14  | [DeepSeek-V4](14.%20DeepSeek-V4.md)                   | 2026-04 | **CSA/HCA 混合注意力 + mHC + Muon**；1M 上下文，KV 仅 V3.2 的 10%                           | 731 |
+| 15  | [DeepSeek-V4.1-Flash](15.%20DeepSeek-V4.1-Flash.md)   | 2026-09 | **CED + CSA2 跨层复用 + FP4 KV**；890 bytes/token；prefill 8B / decode 16B            | 751 |
 
 ## 主线：一条"让每个 token 更便宜地看到更多 token"的演进
 
