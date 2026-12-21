@@ -203,6 +203,13 @@ nav:
           - 12 利用模板编写泛型代码: "cpp20/12. 利用模板编写泛型代码.md"
           - 13 C++ I-O 揭秘: "cpp20/13. C++ I-O 揭秘.md"
           - 14 错误处理: "cpp20/14. 错误处理.md"
+      - C++ 核心概念:
+          - 总览: "cpp-core/index.md"
+          - 01 类型推导 auto 与 decltype: "cpp-core/01. 类型推导 auto 与 decltype.md"
+          - 02 类型转换 隐式转换与四个 cast: "cpp-core/02. 类型转换 隐式转换与四个 cast.md"
+          - 03 重载决议 类型匹配的算法: "cpp-core/03. 重载决议 类型匹配的算法.md"
+          - 04 类型组合 声明符 cv 与排布规则: "cpp-core/04. 类型组合 声明符 cv 与排布规则.md"
+          - 05 值类别 lvalue xvalue prvalue: "cpp-core/05. 值类别 lvalue xvalue prvalue.md"
       - 流畅的 Python:
           - 总览: "fluent-python/index.md"
           - 01 Python数据模型: "fluent-python/01. Python数据模型.md"

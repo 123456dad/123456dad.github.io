@@ -11,6 +11,7 @@
 | 汇编语言 | 王爽《汇编语言（第4版）》，16 位 8086 主线，每章附 32/64 位对照与实测 |
 | CUDA 编程基础与实践 | 樊哲勇《CUDA 编程基础与实践》，14 章，附 RTX 3060 属性实测 |
 | C++20 高级编程 | Marc Gregoire, *Professional C++, 5th Edition*，第 1–11 章 |
+| C++ 核心概念 | 专题笔记（不依附单本书）：标准条款 + cppreference + WG21 提案，g++ 13.3 实测 |
 | 流畅的 Python | Luciano Ramalho, *Fluent Python, 2nd Edition* |
 | 编程原本 | Stepanov & McJones, *Elements of Programming* |
 | cppreference 速查 | cppreference.com，抓取后按标准条款重排 |

@@ -55,6 +55,8 @@ SECTIONS = [
          title="CUDA 编程基础与实践", desc="樊哲勇 · 14 章 · 内存层次 / 原子函数 / 流 / 统一内存", icon="rocket-launch"),
     dict(group="编程语言", slug="cpp20", src="C++20高级编程笔记",
          title="C++20 高级编程", desc="Professional C++ 第 5 版 · 第 1–11 章", icon="code-tags"),
+    dict(group="编程语言", slug="cpp-core", src="C++核心概念",
+         title="C++ 核心概念", desc="类型系统专题 · 推导 / 转换 / 重载 / 组合 / 值类别，标准条款 + gcc 实测", icon="language-cpp"),
     dict(group="编程语言", slug="fluent-python", src="流畅的Python笔记",
          title="流畅的 Python", desc="Fluent Python 第 2 版", icon="language-python"),
     dict(group="编程语言", slug="eop", src="编程原本笔记",

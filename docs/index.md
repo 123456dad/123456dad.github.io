@@ -9,7 +9,7 @@ hide:
 # 书 · 读书笔记
 
 <p>把读过的东西拆开、跑一遍、再写下来。<br>
-17 套书／专栏，190 篇，约 310 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
+18 套书／专栏，196 篇，约 320 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
 
 </div>
 
@@ -79,6 +79,14 @@ hide:
     Professional C++ 第 5 版 · 第 1–11 章 · **14** 篇
 
     [:octicons-arrow-right-24: 阅读](cpp20/index.md)
+
+-   :material-language-cpp:{ .lg .middle } __C++ 核心概念__
+
+    ---
+
+    类型系统专题 · 推导 / 转换 / 重载 / 组合 / 值类别，标准条款 + gcc 实测 · **5** 篇
+
+    [:octicons-arrow-right-24: 阅读](cpp-core/index.md)
 
 -   :material-language-python:{ .lg .middle } __流畅的 Python__
 
