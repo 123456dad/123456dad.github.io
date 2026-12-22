@@ -225,7 +225,7 @@ RDMA（ Remote Direct Memory Access ）意为远程直接地址访问，通过RD
 
 ## RDMA的优势
 
-RDMA主要应用在高性能计算（HPC）领域和大型数据中心当中，并且设备相对普通以太网卡要昂贵不少（比如Mellanox公司的Connext-X 5 100Gb PCIe网卡市价在4000元以上）。由于使用场景和价格的原因，RDMA与普通开发者和消费者的距离较远，目前主要是一些大型互联网企业在部署和使用。
+RDMA主要应用在高性能计算（HPC）领域和大型数据中心当中，并且设备相对普通以太网卡要昂贵不少（比如Mellanox公司的ConnectX-5 100Gb PCIe网卡市价在4000元以上）。由于使用场景和价格的原因，RDMA与普通开发者和消费者的距离较远，目前主要是一些大型互联网企业在部署和使用。
 
 RDMA技术为什么可以应用在上述场景中呢？这就涉及到它的以下几个特点：
 
@@ -337,7 +337,7 @@ UCX是一个建立在RDMA等技术之上的用于数据处理和高性能计算�
 
 - Mellanox
 
-IB领域的领头羊，协议标准制定、软硬件开发和生态建设都能看到Mellanox的身影，其在社区和标准制定上上拥有最大的话语权。目前最新一代的网卡是支持200Gb/s的ConnextX-6系列。
+IB领域的领头羊，协议标准制定、软硬件开发和生态建设都能看到Mellanox的身影，其在社区和标准制定上拥有最大的话语权。目前最新一代的网卡是支持200Gb/s的ConnectX-6系列。
 
 - 华为
 
@@ -482,7 +482,7 @@ Completion Queue简称CQ，意为完成队列。跟WQ一样，我们先介绍CQ�
 > 2022/5/23：下图及后面的列表顺序有修改，将原来第2条的“接收端硬件从RQ中拿到任务书，准备接收数据”移动到“接收端收到数据，进行校验后回复ACK报文给发送端”之后，并且修改了描述，现在为第6条。
 > 这里我犯了错误的点是RQ和SQ不同，是一个“被动接收”的过程，只有收到Send报文（或者带立即数的Write报文）时硬件才会消耗RQ WQE。感谢
 >
-> [@连接改变世界](https://www.zhihu.com//www.zhihu.com/people/67ff85d690d09e9f6741c579512fe9a9)
+> [@连接改变世界](https://www.zhihu.com/people/67ff85d690d09e9f6741c579512fe9a9)
 >
 >  的指正。
 
@@ -583,7 +583,7 @@ WRITE/READ操作中的目的地址和钥匙是如何获取的呢？通常可以�
 
 > 注：严谨地说，第6步回复ACK之时，RDMA网卡只能保证数据包中的Payload已经被”暂存“了下来，但不能保证一定已经把数据放到目的内存里面了。不过这一点不影响我们对整理流程的理解，感谢
 >
-> [@nekomii](https://www.zhihu.com//www.zhihu.com/people/2869fde15e811365968aa4e6b80c077b)
+> [@nekomii](https://www.zhihu.com/people/2869fde15e811365968aa4e6b80c077b)
 >
 >  同学的提醒。
 > IB Spec. 9.7.5.1.6 ACKNOWLEDGE MESSAGE SCHEDULING原文：”For SEND or RDMA WRITE requests, an ACK may be scheduled before data is actually written into the responder’s memory. The ACK simply indicates that the data has successfully reached the fault domain of the responding node. That is, the data has been received by the channel adapter and the channel adapter will write that data to the memory system of the responding node, or the responding application will at least be informed of the failure.“
@@ -717,7 +717,7 @@ UD硬件开销小并且节省存储资源，比如N个节点需要相互通信�
 
 更多关于QP类型选择的信息可以参考RDMAmojo上的[Which Queue Pair type to use?](https://www.rdmamojo.com/2013/06/01/which-queue-pair-type-to-use/)这篇文章，感谢
 
-[@sinkinben](https://www.zhihu.com//www.zhihu.com/people/fc04fe143ad43b66fabb7050dadef923)
+[@sinkinben](https://www.zhihu.com/people/fc04fe143ad43b66fabb7050dadef923)
 
  同学在评论区指路。
 
@@ -1027,7 +1027,7 @@ QP作为RDMA技术中最重要的一种资源，在生命周期上与链表并�
 
 ### 数据面
 
-数据面上，一个QP对上层的接口其实只有两种，分别用于向QP中填写发送和接收请求。**这里的“发送”和“接收”并不是指的发送和接收数据，而是指的是一次通信过程的“发起方”（Requestor）和“接收方”（Responser）**。
+数据面上，一个QP对上层的接口其实只有两种，分别用于向QP中填写发送和接收请求。**这里的“发送”和“接收”并不是指的发送和接收数据，而是指的是一次通信过程的“发起方”（Requestor）和“接收方”（Responder）**。
 
 在行为上都是软件向QP中填写一个WQE（对应用层来说叫WR），请求硬件执行一个动作。所以这两种行为都叫做“Post XXX Request”的形式，即下发XXX请求。
 
@@ -1184,11 +1184,11 @@ CQE可以看作一份“报告”，其中写明了某个任务的执行情况�
 
 > 本小节有修改，原文为“WQE和对应的CQE间是不保序的”，会对读者造成误导，感谢评论区
 >
-> [@老生物楼里的家兔](https://www.zhihu.com//www.zhihu.com/people/c7fd0f8e0a53fa9f5a27639d9fa3459a)
+> [@老生物楼里的家兔](https://www.zhihu.com/people/c7fd0f8e0a53fa9f5a27639d9fa3459a)
 >
 >  和
 >
-> [@江上泛舟](https://www.zhihu.com//www.zhihu.com/people/3f1ae153e0f53a4609df5749e72a2d30)
+> [@江上泛舟](https://www.zhihu.com/people/3f1ae153e0f53a4609df5749e72a2d30)
 >
 >  同学的指正。关于WR的发送端处理顺序、传输顺序、接收端处理顺序等问题，以后会专门写文章澄清。
 
@@ -1558,7 +1558,7 @@ QP处于错误状态时，可以通过Modify QP来使其回到RESET状态，但�
 
 本文首先介绍了SRQ的基本概念，然后是其设计初衷、相关机制和用户接口，最后对比RQ描述了SRQ的接收流程。在实际业务中，SRQ的使用率还是蛮高的，希望读者能够深入理解。
 
-就写到这里吧，感谢阅读。下一篇我将给大家介绍下Memeory Window。
+就写到这里吧，感谢阅读。下一篇我将给大家介绍下Memory Window。
 
 ## 协议相关章节
 
@@ -1760,7 +1760,7 @@ Verbs API支持IB/iWARP/RoCE三大RDMA协议，通过统一接口，让同一份
 
 创建QP。用户传入PD和一组属性（包括RQ和SQ绑定到的CQ、QP绑定的SRQ、QP的能力、QP类型等），向用户返回QP的指针。
 
-- *errno* **ibv_modiy_qp**(*qp, attr, attr_mask*)
+- *errno* **ibv_modify_qp**(*qp, attr, attr_mask*)
 
 修改QP。用户传入QP的指针，以及表示要修改的属性的掩码和要修改值。修改的内容可以是QP状态、对端QPN、QP能力、端口号和重传次数等等。如果失败，该函数会返回错误码。
 Modify QP最重要的作用是让QP在不同的状态间迁移，完成RST-->INIT-->RTR-->RTS的状态机转移后才具备下发Send WR的能力。也可用来将QP切换到ERROR状态。
@@ -1911,7 +1911,7 @@ rdma-core的源码目录下，为libibverbs和librdmacm都提供了简单的示�
 
 **本文欢迎非商业转载，转载请注明出处。**
 
-在“[RDMA之Verbs](https://zhuanlan.zhihu.com/p/329198771)”一文中我一文中我们说道，Verbs API分为用户态和内核态，分别以ibv_和ib_作为前缀。RDMA技术的最大的优势就在于用户态可以绕过内核，直接控制硬件收发数据，减少了系统调用和内存拷贝次数，所以大部分的RDMA应用都是用户态应用，即使用以ibv_为前缀的用户态Verbs API。
+在“[RDMA之Verbs](https://zhuanlan.zhihu.com/p/329198771)”一文中我们说道，Verbs API分为用户态和内核态，分别以ibv_和ib_作为前缀。RDMA技术的最大的优势就在于用户态可以绕过内核，直接控制硬件收发数据，减少了系统调用和内存拷贝次数，所以大部分的RDMA应用都是用户态应用，即使用以ibv_为前缀的用户态Verbs API。
 
 但是并非所有的用户态Verbs API都可以完全绕开内核，本文中我来讲解一下哪些API依赖于内核RDMA子系统（包括驱动），为什么需要依赖内核，以及用户态和内核是如何交互的。
 
@@ -2702,7 +2702,7 @@ Wireshark非常强大，还可以解析CM建链的报文，我们会在后面的
 
 前一段时间比较忙所以没有更新专栏，只是对一些读者的疑问进行了回复，近期开始恢复更新。最近在研究iWARP的实现，就先写一下它的各层协议吧，iWARP的综述篇可能会晚于各层协议完成。
 
-Direct Data Placement，简称为DDP，是iWARP协议栈的核心成员。DDP协议在TCP/SCTP之上实现了了RDMA技术中的零拷贝，即在通信过程中，使**接收端的硬件可以直接把收到的数据放置到用户空间的Buffer**，从而避免多次在Buffer间的拷贝数据对CPU产生的开销。
+Direct Data Placement，简称为DDP，是iWARP协议栈的核心成员。DDP协议在TCP/SCTP之上实现了RDMA技术中的零拷贝，即在通信过程中，使**接收端的硬件可以直接把收到的数据放置到用户空间的Buffer**，从而避免多次在Buffer间的拷贝数据对CPU产生的开销。
 
 本文的主要目的是帮助大家快速且容易的了解DDP，内容主要是基于RFC4296和RFC 5041完成的，更多细节请参考原文。阅读本文前建议温习一下本[专栏](https://zhuanlan.zhihu.com/p/164908617)的基础概念篇。如有疑问或有错误需要更正，欢迎在评论区留言。
 
@@ -2865,11 +2865,11 @@ Untagged Buffer Model同样面临着分段后重组的问题，所以也需要�
 
 大家可以从Wireshark官网获取抓好的报文：
 
-[https://gitlab.com/wireshark/wireshark/-/wikis/SampleCaptures#infiniband](https://gitlab.com/wireshark/wireshark/-/wikis/SampleCaptures#iwarp-protocol-suite)
+[https://gitlab.com/wireshark/wireshark/-/wikis/SampleCaptures#iwarp-protocol-suite](https://gitlab.com/wireshark/wireshark/-/wikis/SampleCaptures#iwarp-protocol-suite)
 
 ![图片](https://pic4.zhimg.com/v2-5138532133a07b8de8e24fe22abbed9d_r.jpg)
 
-建议选择iwarp_rdma.tag.gz，因为里面包含了Tagged/Untagged Buffer Model两种情况。
+建议选择iwarp_rdma.tar.gz，因为里面包含了Tagged/Untagged Buffer Model两种情况。
 
 ## DDP Header
 
@@ -2877,7 +2877,7 @@ Untagged Buffer Model同样面临着分段后重组的问题，所以也需要�
 
 ![图片](https://pic3.zhimg.com/v2-1c9ef817f189ec4a000c25418f5bd65c_r.jpg)
 
-前两个字节是给MPA（Marker Protocol data unit Aligned framing）预留的，在iWARP协议栈中它是TCP和DDP的中间层。如果LLP是STCP，那么就不需要预留这两个字节。我们会在以后的文章中介绍。
+前两个字节是给MPA（Marker Protocol data unit Aligned framing）预留的，在iWARP协议栈中它是TCP和DDP的中间层。如果LLP是SCTP，那么就不需要预留这两个字节。我们会在以后的文章中介绍。
 
 - T - Tagged flag: 1bit
   这个标志位用来标识是哪种Buffer模型。值为1时表示Tagged Buffer Model，值为0时表示Untagged Buffer Model。硬件是依据这一个bit来决定如何解析后面的域段的。
@@ -3036,7 +3036,7 @@ RDMAP和MPA的内容我们会在以后的文章中讲解，目前不用关心。
 
 **本文欢迎非商业转载，转载请注明出处。**
 
-本文给大家介绍一下RDMAP协议，请注意它是iWARP协议族(栈)中的一层而不是指RDMA技术。RDMAP主要由RFC 5041描述，之后在2014年IETF又发布了RFC 7306，补充了Atomic和立即数等特性。阅读本文需要《[DDP](https://zhuanlan.zhihu.com/p/408817872)》一文中的前置知识。
+本文给大家介绍一下RDMAP协议，请注意它是iWARP协议族(栈)中的一层而不是指RDMA技术。RDMAP主要由RFC 5040描述，之后在2014年IETF又发布了RFC 7306，补充了Atomic和立即数等特性。阅读本文需要《[DDP](https://zhuanlan.zhihu.com/p/408817872)》一文中的前置知识。
 
 ## 概述
 
@@ -3217,7 +3217,7 @@ Data Source将会把上述两个域段拷贝到Read Response消息之中，本�
   从Data Source内存中读取数据的长度。
 - SrcSTag - Data Source Steering Tag: 32bits
   被读取数据所在的Tagged Buffer的STag。
-- StcTO - Data Source Tagged Offset: 64bits
+- SrcTO - Data Source Tagged Offset: 64bits
   被读取数据在Tagged Buffer中相对于起始位置的偏移。
 
 这些域段的关系如下图所示，比较好理解：
@@ -3235,7 +3235,7 @@ Terminate消息使用DDP的Untagged Buffer Model，接收端固定使用Queue 2�
 - EType - Error Type: 4bits
   表示出错的类型，不同的层级有不同的错误类型，比如RDMAP定义了三种：本地致命错误Local Catastrophic Error、远端保护域错误Remote Protection Error和远端操作错误Remote Operation Error。
 - Error Code: 8bits
-  表示出错的具体原因。不同的错误类型都定义了一组错误原因，每个原因对应了一个错误码。具体请参考DDP（RFC 5041）、RDMAP（RFC 5042）、MPA（RFC 5044）。
+  表示出错的具体原因。不同的错误类型都定义了一组错误原因，每个原因对应了一个错误码。具体请参考DDP（RFC 5041）、RDMAP（RFC 5040）、MPA（RFC 5044）。
 - M: 1bit
   表示DDP Segment Length是否存在。
 - D - DDP Header Exist: 1bit
@@ -3783,7 +3783,7 @@ MPA这一层存在的意义是识别和分隔DDP Segment，对于非DDP业务，
 
 ## 参考资料
 
-[1] [RFC 5044](https://datatracker.ietf.org/doc/html/rfc5041)
+[1] [RFC 5044](https://datatracker.ietf.org/doc/html/rfc5044)
 
 [2] 关于基于流和基于消息的解释. <https://www.zhihu.com/question/341865775/answer/824061061>
 
@@ -3910,7 +3910,7 @@ MPA这一层负责在发送端按照一定的算法在TCP流中加入控制信�
 | ocrdma | Emulex(Broadcom) |  |  |  | 只支持RoCEv1，很久没更新了。 |
 | qedr | QLogic(Marvell) |  | √ | √ | Qlogic非IB部分最终被Marvell收购 |
 | qib | Qlogic(Intel) | √ |  |  | Qlogic的IB技术被Intel收购 |
-| usnic | Cisio |  |  |  | 私有协议 |
+| usnic | Cisco |  |  |  | 私有协议 |
 | vmw_pvrdma | VMware |  | √ |  |  |
 
 可以看到，目前RDMA的网卡主要剩下了几个玩家：博通、Chelsio、华为海思、Intel、NVIDIA、Marvell，以及自成一派的亚马逊、Cornelis和思科。除了Infiniband技术由NVIDIA一家独大之外，iWARP和RoCEv2阵营中都有多个厂商。
@@ -3947,7 +3947,7 @@ RoCE v2和iWARP的设计初衷都是为了在传统的以太网上技术上实�
 
 - Mellanox对于RoCE v2和iWARP的竞争力分析：
 
-[https://www.mellanox.com/related-docs/whitepapers/WP_RoCE_vs_iWARP.pdf](https://www.mellanox.com/related-docs/whitepapers/WP_RoCE_vs_iWARP.pdfhttps://www.mellanox.com/related-docs/whitepapers/WP_RoCE_vs_iWARP.pdf)
+[https://www.mellanox.com/related-docs/whitepapers/WP_RoCE_vs_iWARP.pdf](https://www.mellanox.com/related-docs/whitepapers/WP_RoCE_vs_iWARP.pdf)
 
 - Chelsio关于如何从RoCE v2和iWARP之间做选择的分析：
 
@@ -4040,7 +4040,7 @@ iWARP的协议栈本身比RoCE v2要复杂，光是在硬件中实现TCP/IP协�
 
 如上图所示，它的底层是基于Socket实现的，发送端的驱动程序组装完iWARP三层协议的报文后，继续交给下层的TCP/IP协议栈处理完成报文的发送。接收端则相反，先由TCP/IP协议栈处理报文，再交由驱动剥离iWARP域段，然后根据控制信息拷贝数据到对应的内存位置。
 
-需要注意的一点是，因为实现难度问题，Soft-iWARP目前并不支持在发送端插
+需要注意的一点是，因为实现难度问题，Soft-iWARP目前并不支持在发送端插入MPA层的Marker（见《MPA》一文），相当于说MPA层的发送端功能是有一部分缺失的。
 
 
 ---
@@ -4133,7 +4133,7 @@ Pyverbs代码位于OFED推动维护的RDMA用户态软件包rdma-core仓库：
 
 Pyverbs的示例程序位于rdma-core/pyverbs/example目录下，如果大家没有添加环境变量，这里我们先手动指定PYTHONPATH并执行该脚本。
 
-如果已经添加环境变量的话前面的“PTYHONPATH=xxx”就不需要了。
+如果已经添加环境变量的话前面的“PYTHONPATH=xxx”就不需要了。
 
 执行效果如下图所示，可以看到该脚本的功能是扫描并列出本机的RDMA设备及其类型等信息：
 
@@ -4460,7 +4460,7 @@ IOMMU/SMMU记录着地址的转换关系，外设发出的IOVA，会被它翻译
 
 从上面的描述我们可以知道，RDMA网卡是根据WR或者QPC中的信息组装成完整报文的，那么QPC或者WR中的对端信息又从哪里来？必然是从对端来。具体来说，是在RC的Modify QP或者UD的Post Send之前，通过建链流程获取的。
 
-从**用户接口**来区分，RDMA的应用程序常用的建链方式有基于Socket API和基于CM（Communication Manager/Management）两种。我们之所以强调“从用户接口上区分”，是因为CM建链具有一定的特殊性，对于Inifinband/RoCE来说，它是基于IB传输层 + IB规范所描述的CM协议实现的；而对于iWARP来说，它是基于TCP + IETF RFC 5044/6581所描述的流程所实现的，但是这两种实现的上层都使用着同一套用户接口。
+从**用户接口**来区分，RDMA的应用程序常用的建链方式有基于Socket API和基于CM（Communication Manager/Management）两种。我们之所以强调“从用户接口上区分”，是因为CM建链具有一定的特殊性，对于Infiniband/RoCE来说，它是基于IB传输层 + IB规范所描述的CM协议实现的；而对于iWARP来说，它是基于TCP + IETF RFC 5044/6581所描述的流程所实现的，但是这两种实现的上层都使用着同一套用户接口。
 
 其实建链的方式不拘泥于Socket和CM，如果两个节点的控制者在一个办公室，互相喊一嗓子：”我一会要用QP2“、”我一会要用QP5“，也可以达到建链的目的。
 
@@ -4496,7 +4496,7 @@ Socket建链之后，需要开发者自己设计交互的逻辑和内容。交�
 
 因为目前在市场占据绝对主流的RDMA软件栈——OFED中（见“[RDMA之Verbs](https://zhuanlan.zhihu.com/p/329198771)”一文），Infiniband/RoCE/iWARP共用一套代码，所以即使RoCE v2的网络层为IP协议，但是从RDMA的用户来讲，也使用GID来指定本端和对端的地址。
 
-在RoCE v2的通信中，硬件需要知道要知道对端的地址信息，包括：目的GID（即目的IP）、目的MAC地址以及VLAN等等。这些信息都可以通过用户传入的DGID（Destination GID）获取到，驱动程序会将GID转换为IP地址，然后通过网络侧的邻居表获取MAC地址和VLAN ID。GID和IP地址间的转换其实很简单，我会在以后的文章中再做专门讲解。
+在RoCE v2的通信中，硬件需要知道对端的地址信息，包括：目的GID（即目的IP）、目的MAC地址以及VLAN等等。这些信息都可以通过用户传入的DGID（Destination GID）获取到，驱动程序会将GID转换为IP地址，然后通过网络侧的邻居表获取MAC地址和VLAN ID。GID和IP地址间的转换其实很简单，我会在以后的文章中再做专门讲解。
 
 综上，我们可以说通过用户指定的目的GID，就可以找到对端的节点。
 
@@ -4667,7 +4667,7 @@ ibv_ud_pingpong的流程类似，就不展开讲了，感兴趣的读者可以�
 > 关于IPoIB我并没有深入研究过，所以此处不做更多介绍了，有机会可能在专栏中专门讲解。
 > 此处感谢
 >
-> [@BaSO4](https://www.zhihu.com//www.zhihu.com/people/e8f450f2539be7824e25bd62b77c59cf)
+> [@BaSO4](https://www.zhihu.com/people/e8f450f2539be7824e25bd62b77c59cf)
 >
 >  @zhangxu同学的指正。
 
@@ -5127,7 +5127,7 @@ ib_umem使用SG Table来描述虚拟地址连续、物理地址离散的Buffer�
 我们曾经先来温习一下为什么要设计MR这个机制：
 
 1. 进行虚拟地址到物理地址的转换
-   我们使用RDMA是为了可以在应用程序中通过虚拟地址Vritual Address（下文称VA）直接读写远端的内存，而网卡自身是缺乏直接将VA转化为PA的能力的。
+   我们使用RDMA是为了可以在应用程序中通过虚拟地址Virtual Address（下文称VA）直接读写远端的内存，而网卡自身是缺乏直接将VA转化为PA的能力的。
 2. 控制访问权限
    关于权限我们已经在《[Memory Window](https://zhuanlan.zhihu.com/p/353590347)》一文中有过介绍，MR和MW的权限是一样的，因此我们不再重复介绍了；
 3. 防止换页（Pin页）
@@ -5174,7 +5174,7 @@ ib_umem使用SG Table来描述虚拟地址连续、物理地址离散的Buffer�
 
 ## MR Context
 
-同QPC/CQC/SRQC一样，RDMA网卡中也需要有一个表格来记录每个MR的相关信息。而关于这个表项表项，各个厂商并不像QPC/CQC/SRQC一样形成了统一的命名，比如Mellanox叫Mkey Context，海思叫MPT（Memory Protection Table），本专栏中暂且和QPC采用一样的命名方式叫MRC（Memory Region Context）吧。
+同QPC/CQC/SRQC一样，RDMA网卡中也需要有一个表格来记录每个MR的相关信息。而关于这个表项，各个厂商并不像QPC/CQC/SRQC一样形成了统一的命名，比如Mellanox叫Mkey Context，海思叫MPT（Memory Protection Table），本专栏中暂且和QPC采用一样的命名方式叫MRC（Memory Region Context）吧。
 
 就像软件中用结构体来记录MR相关信息一样，MRC中包含了硬件通过VA访问MR所需的全部信息，比如PD、起始VA、长度、L_Key、R_Key、权限以及页表的相关信息等。
 
@@ -5407,7 +5407,7 @@ Read操作和Write也非常相似，只不过Requester发出的请求报文中�
 
 ![Read操作关于内存的流程](https://pic1.zhimg.com/v2-7a2a5136cb9c3f76b4527af796852440_r.jpg)
 
-具体的流程我就不再赘述了，我附上Read Request和Read Response的报文格式，大家自己思考一下吧（AETH中近包含了一些ACK信息，并不影响对本文内容的理解）：
+具体的流程我就不再赘述了，我附上Read Request和Read Response的报文格式，大家自己思考一下吧（AETH中仅包含了一些ACK信息，并不影响对本文内容的理解）：
 
 ![Read Request报文格式示意](https://pic3.zhimg.com/v2-e50e63977afa28bfe3d15a6ca044aba0_r.jpg)
 

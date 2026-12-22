@@ -210,6 +210,8 @@ nav:
           - 03 重载决议 类型匹配的算法: "cpp-core/03. 重载决议 类型匹配的算法.md"
           - 04 类型组合 声明符 cv 与排布规则: "cpp-core/04. 类型组合 声明符 cv 与排布规则.md"
           - 05 值类别 lvalue xvalue prvalue: "cpp-core/05. 值类别 lvalue xvalue prvalue.md"
+          - 06 对象模型 表示 生命期与布局: "cpp-core/06. 对象模型 表示 生命期与布局.md"
+          - 07 内存模型 数据竞争 同步与内存序: "cpp-core/07. 内存模型 数据竞争 同步与内存序.md"
       - 流畅的 Python:
           - 总览: "fluent-python/index.md"
           - 01 Python数据模型: "fluent-python/01. Python数据模型.md"
