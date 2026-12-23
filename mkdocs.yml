@@ -222,6 +222,7 @@ nav:
           - 总览: "eop/index.md"
           - 01 基础: "eop/01. 基础.md"
           - 02 变换与轨道: "eop/02. 变换与轨道.md"
+          - 03 结合运算: "eop/03. 结合运算.md"
       - cppreference 速查:
           - 总览: "cppreference/index.md"
           - 00 基础概念总览: "cppreference/00. 基础概念总览.md"
