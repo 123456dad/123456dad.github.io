@@ -186,7 +186,7 @@ def build(check_only: bool = False) -> int:
             shutil.rmtree(DOCS)
         DOCS.mkdir(parents=True)
         (DOCS / "assets").mkdir()
-        for name in ("extra.css", "mathjax.js", "favicon.svg"):
+        for name in ("extra.css", "extra.js", "mathjax.js", "favicon.svg"):
             shutil.copy2(ROOT / "theme" / name, DOCS / "assets" / name)
 
     per_section: list[tuple[dict, int, list[Path]]] = []

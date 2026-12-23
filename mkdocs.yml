@@ -90,6 +90,8 @@ extra_css:
   - assets/extra.css
 
 extra_javascript:
+  # 交互增强：粒子背景、进度条、侧栏折叠、字号、图片预览等（theme/extra.js）
+  - assets/extra.js
   # 按需注入 MathJax（只有含公式的页面才拉 CDN），见 theme/mathjax.js
   - assets/mathjax.js
 

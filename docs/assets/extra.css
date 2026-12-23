@@ -11,6 +11,7 @@
     sans-serif;
   --md-code-font: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas,
     "Sarasa Mono SC", "Noto Sans Mono CJK SC", monospace;
+  --book-font-scale: 1;
 }
 
 /* 正文区放宽：默认 61rem，技术笔记表格/代码经常超宽 */
@@ -20,7 +21,7 @@
 
 /* 中文正文行高与段距 */
 .md-typeset {
-  font-size: 0.76rem;
+  font-size: calc(0.76rem * var(--book-font-scale, 1));
   line-height: 1.78;
 }
 
@@ -49,7 +50,7 @@
 
 /* 表格：紧凑一点，长表格允许横向滚动 */
 .md-typeset table:not([class]) {
-  font-size: 0.7rem;
+  font-size: calc(0.7rem * var(--book-font-scale, 1));
   display: block;
   overflow-x: auto;
   white-space: nowrap;
@@ -62,7 +63,7 @@
 
 /* 代码块 */
 .md-typeset pre > code {
-  font-size: 0.68rem;
+  font-size: calc(0.68rem * var(--book-font-scale, 1));
   line-height: 1.6;
 }
 
@@ -138,4 +139,367 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.3rem 0;
+}
+
+/* ===========================================================
+   交互增强（theme/extra.js 驱动）
+   - 全站粒子背景、阅读进度条、页眉工具条
+   - 侧栏折叠 / 专注模式
+   - 图片 Lightbox、继续阅读提示
+   =========================================================== */
+
+/* ------------------------------------------------- 背景与粒子画布 */
+/* 把底色交给 body::before，让 fixed 的粒子画布夹在底色和正文之间 */
+body {
+  background-color: transparent;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-color: var(--md-default-bg-color);
+  background-image:
+    radial-gradient(circle at 18% 8%,
+      color-mix(in srgb, var(--md-primary-fg-color) 10%, transparent), transparent 46%),
+    radial-gradient(circle at 82% 92%,
+      color-mix(in srgb, var(--md-accent-fg-color) 8%, transparent), transparent 48%);
+}
+
+canvas.book-particles {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+html[data-particles="off"] canvas.book-particles {
+  display: none;
+}
+
+/* ------------------------------------------------- 顶部阅读进度条 */
+.book-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.book-progress > span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--book-progress, 0));
+  background: linear-gradient(90deg,
+    var(--md-primary-fg-color), var(--md-accent-fg-color));
+  transition: transform 0.08s linear;
+  border-radius: 0 2px 2px 0;
+}
+
+/* ------------------------------------------------- 页眉工具条 */
+.book-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.05rem;
+  margin: 0 0.25rem;
+}
+
+.book-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: currentColor;
+  opacity: 0.72;
+  cursor: pointer;
+  font: inherit;
+  transition: opacity 0.15s, background-color 0.15s, transform 0.15s;
+}
+
+.book-tool:hover {
+  opacity: 1;
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.book-tool:active {
+  transform: scale(0.9);
+}
+
+.book-tool:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 1px;
+}
+
+.book-tool svg {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.book-tool--text {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.book-tool[aria-pressed="true"] {
+  opacity: 1;
+  background-color: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* 手机/平板：页眉空间有限，工具条隐藏（移动端侧栏本身就是抽屉） */
+@media screen and (max-width: 76.234375em) {
+  .book-tools {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------- 侧栏折叠与专注模式 */
+@media screen and (min-width: 76.25em) {
+  html[data-sidebar="off"] .md-sidebar--primary {
+    display: none;
+  }
+
+  html[data-focus="on"] .md-sidebar--primary,
+  html[data-focus="on"] .md-sidebar--secondary {
+    display: none;
+  }
+
+  /* 折叠后正文居中并限制行宽，避免一行过长 */
+  html[data-sidebar="off"] .md-content {
+    max-width: 64rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  html[data-focus="on"] .md-content {
+    max-width: 56rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* 细滚动条（侧栏目录） */
+.md-sidebar__scrollwrap {
+  scrollbar-width: thin;
+  scrollbar-color: var(--md-default-fg-color--lighter) transparent;
+}
+
+.md-sidebar__scrollwrap::-webkit-scrollbar {
+  width: 6px;
+}
+
+.md-sidebar__scrollwrap::-webkit-scrollbar-thumb {
+  background-color: var(--md-default-fg-color--lighter);
+  border-radius: 3px;
+}
+
+/* ------------------------------------------------- 图片 Lightbox */
+.md-typeset img.book-zoomable {
+  cursor: zoom-in;
+}
+
+.book-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: rgba(8, 10, 20, 0.86);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.book-lightbox.is-open {
+  display: flex;
+  animation: book-fade 0.18s ease both;
+}
+
+.book-lightbox__figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0;
+  max-width: 94vw;
+  max-height: 92vh;
+}
+
+.book-lightbox__figure img {
+  width: auto;
+  height: auto;
+  max-width: 94vw;
+  max-height: 82vh;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 0.35rem;
+  box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.45);
+  animation: book-pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+}
+
+.book-lightbox__figure figcaption {
+  max-width: 72ch;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.68rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.book-lightbox__close {
+  position: absolute;
+  top: 0.9rem;
+  right: 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.15s;
+}
+
+.book-lightbox__close:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: rotate(90deg);
+}
+
+body.book-lightbox-open {
+  overflow: hidden;
+}
+
+/* ------------------------------------------------- 继续阅读提示条 */
+.book-resume {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+  color: var(--md-default-fg-color);
+  font-size: 0.64rem;
+  line-height: 1.2;
+  background: var(--md-default-bg-color);
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.6rem;
+  box-shadow: var(--md-shadow-z2);
+  animation: book-rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+
+.book-resume__go {
+  padding: 0.32rem 0.62rem;
+  border: 0;
+  border-radius: 0.35rem;
+  color: var(--md-primary-bg-color);
+  font-size: 0.62rem;
+  cursor: pointer;
+  background: var(--md-primary-fg-color);
+  transition: filter 0.15s;
+}
+
+.book-resume__go:hover {
+  filter: brightness(1.1);
+}
+
+.book-resume__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.book-resume__close:hover {
+  background: var(--md-default-fg-color--lightest);
+}
+
+@media screen and (max-width: 40em) {
+  .book-resume {
+    right: 0.6rem;
+    bottom: 0.6rem;
+    left: 0.6rem;
+    justify-content: center;
+  }
+}
+
+/* ------------------------------------------------- 动效（尊重减弱动画偏好） */
+::selection {
+  background-color: color-mix(in srgb, var(--md-accent-fg-color) 24%, transparent);
+}
+
+.md-typeset a {
+  text-underline-offset: 0.18em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .md-content {
+    animation: book-fade 0.28s ease both;
+  }
+
+  /* 首页卡片错峰浮入 */
+  .md-content .grid.cards > ul > li {
+    animation: book-rise 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  }
+
+  .md-content .grid.cards > ul > li:nth-child(2) { animation-delay: 0.04s; }
+  .md-content .grid.cards > ul > li:nth-child(3) { animation-delay: 0.08s; }
+  .md-content .grid.cards > ul > li:nth-child(4) { animation-delay: 0.12s; }
+  .md-content .grid.cards > ul > li:nth-child(5) { animation-delay: 0.16s; }
+  .md-content .grid.cards > ul > li:nth-child(6) { animation-delay: 0.2s; }
+  .md-content .grid.cards > ul > li:nth-child(7) { animation-delay: 0.24s; }
+  .md-content .grid.cards > ul > li:nth-child(n+8) { animation-delay: 0.28s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-progress > span {
+    transition: none;
+  }
+}
+
+@keyframes book-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes book-rise {
+  from { opacity: 0; transform: translateY(0.35rem); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes book-pop {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
 }
