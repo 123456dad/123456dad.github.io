@@ -162,9 +162,11 @@ body::before {
   background-color: var(--md-default-bg-color);
   background-image:
     radial-gradient(circle at 18% 8%,
-      color-mix(in srgb, var(--md-primary-fg-color) 10%, transparent), transparent 46%),
+      color-mix(in srgb, var(--md-primary-fg-color) 16%, transparent), transparent 48%),
     radial-gradient(circle at 82% 92%,
-      color-mix(in srgb, var(--md-accent-fg-color) 8%, transparent), transparent 48%);
+      color-mix(in srgb, var(--md-accent-fg-color) 13%, transparent), transparent 50%),
+    radial-gradient(circle at 62% 18%,
+      color-mix(in srgb, var(--md-accent-fg-color) 8%, transparent), transparent 44%);
 }
 
 canvas.book-particles {

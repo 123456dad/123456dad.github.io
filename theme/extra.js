@@ -89,13 +89,27 @@
     var ctx = null;
     var W = 0, H = 0, DPR = 1;
     var dots = [];
+    var dust = [];
+    var sparks = [];
+    var rings = [];
     var raf = 0;
     var running = false;
     var colors = null;
+    var sprites = null;
     var pointer = { x: -9999, y: -9999, active: false };
-    var LINK = 130;
-    var MOUSE_LINK = 170;
-    var MOUSE_PUSH = 90;
+    var par = { x: 0, y: 0 };
+    var time = 0;
+    var lastFrame = 0;
+    var LINK = 158;
+    var MOUSE_LINK = 215;
+    var MOUSE_PUSH = 105;
+    var BUCKETS = 6;
+    var LINK_SEGS = [];
+    var ACCENT_SEGS = [];
+    for (var mb = 0; mb < BUCKETS; mb++) {
+      LINK_SEGS.push([]);
+      ACCENT_SEGS.push([]);
+    }
 
     function parseColor(raw, fallback) {
       if (ctx) {
@@ -118,6 +132,28 @@
       return fallback;
     }
 
+    function rgba(rgb, a) {
+      return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + a + ")";
+    }
+
+    /* 预渲染发光精灵：核心亮、外圈柔和衰减，避免逐帧 shadowBlur */
+    function makeSprite(rgb) {
+      var c = doc.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      var g = c.getContext("2d");
+      if (!g) return c;
+      var grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grd.addColorStop(0, rgba(rgb, 1));
+      grd.addColorStop(0.18, rgba(rgb, 0.92));
+      grd.addColorStop(0.42, rgba(rgb, 0.34));
+      grd.addColorStop(0.72, rgba(rgb, 0.09));
+      grd.addColorStop(1, rgba(rgb, 0));
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 64, 64);
+      return c;
+    }
+
     function readColors() {
       var cs = window.getComputedStyle(doc.body);
       var dark = doc.body.getAttribute("data-md-color-scheme") === "slate";
@@ -126,125 +162,289 @@
         main: parseColor(cs.getPropertyValue("--md-primary-fg-color"), [63, 81, 181]),
         accent: parseColor(cs.getPropertyValue("--md-accent-fg-color"), [83, 109, 254])
       };
+      sprites = { main: makeSprite(colors.main), accent: makeSprite(colors.accent) };
     }
 
-    function rgba(rgb, a) {
-      return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + a + ")";
+    function seedDot(src, kind) {
+      var isDust = kind === "dust";
+      var depth = isDust ? 0.3 + Math.random() * 0.55 : 0.45 + Math.random() * 0.8;
+      var speed = isDust ? 0.17 : 0.46;
+      return {
+        x: src ? src.x : Math.random() * W,
+        y: src ? src.y : Math.random() * H,
+        vx: (Math.random() - 0.5) * speed * depth,
+        vy: (Math.random() - 0.5) * speed * depth,
+        r: isDust ? 0.45 + Math.random() * 0.75 : 0.9 + Math.random() * 1.45,
+        depth: depth,
+        accent: Math.random() < (isDust ? 0.3 : 0.18),
+        phase: src && src.phase !== undefined ? src.phase : Math.random() * 6.2831853,
+        twinkle: isDust ? 0.5 + Math.random() * 2.2 : 0.7 + Math.random() * 1.7,
+        sx: 0,
+        sy: 0
+      };
     }
 
-    function buildDots() {
-      var target = Math.round((W * H) / 20000);
-      target = Math.max(24, Math.min(96, target));
-      if (W < 768) target = Math.round(target * 0.55);
-      var old = dots;
+    function build() {
+      var mainTarget = Math.round((W * H) / 8200);
+      mainTarget = clamp(mainTarget, 64, 230);
+      if (W < 768) mainTarget = Math.round(mainTarget * 0.62);
+      var dustTarget = Math.round(mainTarget * 0.85);
+      var oldDots = dots, oldDust = dust;
       dots = [];
-      for (var i = 0; i < target; i++) {
-        var src = old[i];
+      dust = [];
+      var i, src;
+      for (i = 0; i < mainTarget; i++) {
+        src = oldDots[i];
         if (src) {
-          dots.push(src);
-        } else {
-          dots.push({
-            x: Math.random() * W,
-            y: Math.random() * H,
-            vx: (Math.random() - 0.5) * 0.34,
-            vy: (Math.random() - 0.5) * 0.34,
-            r: 0.9 + Math.random() * 1.5
-          });
+          src.x = clamp(src.x, -10, W + 10);
+          src.y = clamp(src.y, -10, H + 10);
         }
+        dots.push(seedDot(src, "main"));
       }
-      for (var j = 0; j < dots.length; j++) {
-        var d = dots[j];
-        if (d.x < 0 || d.x > W) d.x = Math.random() * W;
-        if (d.y < 0 || d.y > H) d.y = Math.random() * H;
+      for (i = 0; i < dustTarget; i++) {
+        src = oldDust[i];
+        if (src) {
+          src.x = clamp(src.x, -10, W + 10);
+          src.y = clamp(src.y, -10, H + 10);
+        }
+        dust.push(seedDot(src, "dust"));
       }
     }
 
     function resize() {
       if (!canvas) return;
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
       W = canvas.clientWidth || doc.documentElement.clientWidth || window.innerWidth;
       H = canvas.clientHeight || window.innerHeight || 800;
+      DPR = Math.min(window.devicePixelRatio || 1, W < 768 ? 1.5 : 2);
       canvas.width = Math.round(W * DPR);
       canvas.height = Math.round(H * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      buildDots();
+      build();
       if (!running) draw();
     }
 
+    function strokeSegs(segs, rgb, alphaBase, width) {
+      for (var b = 0; b < BUCKETS; b++) {
+        var seg = segs[b];
+        if (!seg.length) continue;
+        var t = (b + 1) / BUCKETS;
+        var a = alphaBase * Math.pow(t, 1.45);
+        ctx.strokeStyle = rgba(rgb, a.toFixed(3));
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        for (var k = 0; k < seg.length; k += 4) {
+          ctx.moveTo(seg[k], seg[k + 1]);
+          ctx.lineTo(seg[k + 2], seg[k + 3]);
+        }
+        ctx.stroke();
+      }
+    }
+
     function draw() {
-      if (!ctx || !W || !H) return;
+      if (!ctx || !W || !H || !sprites) return;
       if (!colors) readColors();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, W, H);
       var main = colors.main;
       var accent = colors.accent;
       var dark = colors.dark;
-      var lineAlpha = dark ? 0.2 : 0.13;
+      var i, j, p, dx, dy, d2, f, bucket;
 
-      for (var i = 0; i < dots.length; i++) {
-        var a = dots[i];
-        for (var j = i + 1; j < dots.length; j++) {
-          var b = dots[j];
-          var dx = a.x - b.x;
-          var dy = a.y - b.y;
-          var d2 = dx * dx + dy * dy;
-          if (d2 > LINK * LINK) continue;
-          var la = (1 - Math.sqrt(d2) / LINK) * lineAlpha;
-          ctx.strokeStyle = rgba(main, la.toFixed(3));
-          ctx.lineWidth = 0.7;
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-        }
-        if (pointer.active) {
-          var pdx = a.x - pointer.x;
-          var pdy = a.y - pointer.y;
-          var pd2 = pdx * pdx + pdy * pdy;
-          if (pd2 < MOUSE_LINK * MOUSE_LINK) {
-            var pa = (1 - Math.sqrt(pd2) / MOUSE_LINK) * (dark ? 0.42 : 0.3);
-            ctx.strokeStyle = rgba(accent, pa.toFixed(3));
-            ctx.lineWidth = 0.8;
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(pointer.x, pointer.y);
-            ctx.stroke();
-          }
+      for (i = 0; i < dots.length; i++) {
+        p = dots[i];
+        p.sx = p.x - par.x * p.depth;
+        p.sy = p.y - par.y * p.depth;
+      }
+      for (i = 0; i < dust.length; i++) {
+        p = dust[i];
+        p.sx = p.x - par.x * p.depth;
+        p.sy = p.y - par.y * p.depth;
+      }
+
+      for (var b = 0; b < BUCKETS; b++) {
+        LINK_SEGS[b].length = 0;
+        ACCENT_SEGS[b].length = 0;
+      }
+
+      var link2 = LINK * LINK;
+      var dn = dots.length;
+      for (i = 0; i < dn; i++) {
+        var A = dots[i];
+        for (j = i + 1; j < dn; j++) {
+          var B = dots[j];
+          dx = A.sx - B.sx;
+          dy = A.sy - B.sy;
+          d2 = dx * dx + dy * dy;
+          if (d2 > link2) continue;
+          f = 1 - Math.sqrt(d2) / LINK;
+          bucket = Math.min(BUCKETS - 1, (f * BUCKETS) | 0);
+          var ls = LINK_SEGS[bucket];
+          ls.push(A.sx, A.sy, B.sx, B.sy);
         }
       }
 
-      var dotAlpha = dark ? 0.58 : 0.4;
-      ctx.fillStyle = rgba(main, dotAlpha);
-      for (var k = 0; k < dots.length; k++) {
-        var p = dots[k];
+      if (pointer.active) {
+        var ml2 = MOUSE_LINK * MOUSE_LINK;
+        for (i = 0; i < dn; i++) {
+          p = dots[i];
+          dx = p.sx - pointer.x;
+          dy = p.sy - pointer.y;
+          d2 = dx * dx + dy * dy;
+          if (d2 > ml2) continue;
+          f = 1 - Math.sqrt(d2) / MOUSE_LINK;
+          bucket = Math.min(BUCKETS - 1, (f * BUCKETS) | 0);
+          ACCENT_SEGS[bucket].push(p.sx, p.sy, pointer.x, pointer.y);
+        }
+        var dustLink2 = 150 * 150;
+        for (i = 0; i < dust.length; i++) {
+          p = dust[i];
+          dx = p.sx - pointer.x;
+          dy = p.sy - pointer.y;
+          d2 = dx * dx + dy * dy;
+          if (d2 > dustLink2) continue;
+          f = (1 - Math.sqrt(d2) / 150) * 0.5;
+          bucket = Math.min(BUCKETS - 1, (f * BUCKETS) | 0);
+          ACCENT_SEGS[bucket].push(p.sx, p.sy, pointer.x, pointer.y);
+        }
+      }
+
+      if (dark) ctx.globalCompositeOperation = "lighter";
+
+      if (pointer.active) {
+        var haloR = 170;
+        var hg = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, haloR);
+        hg.addColorStop(0, rgba(accent, dark ? 0.17 : 0.1));
+        hg.addColorStop(0.45, rgba(accent, dark ? 0.06 : 0.04));
+        hg.addColorStop(1, rgba(accent, 0));
+        ctx.fillStyle = hg;
+        ctx.fillRect(pointer.x - haloR, pointer.y - haloR, haloR * 2, haloR * 2);
+      }
+
+      strokeSegs(LINK_SEGS, main, dark ? 0.3 : 0.15, dark ? 0.75 : 0.65);
+      strokeSegs(ACCENT_SEGS, accent, dark ? 0.48 : 0.32, 0.85);
+
+      for (i = 0; i < rings.length; i++) {
+        var ring = rings[i];
+        if (ring.life <= 0) continue;
+        ctx.strokeStyle = rgba(accent, (ring.life * 0.4).toFixed(3));
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, 6.2831853);
-        ctx.fill();
+        ctx.arc(ring.x, ring.y, ring.r, 0, 6.2831853);
+        ctx.stroke();
       }
+
+      var dustBase = dark ? 0.55 : 0.38;
+      for (i = 0; i < dust.length; i++) {
+        p = dust[i];
+        var da = dustBase * (0.55 + 0.45 * Math.sin(time * p.twinkle + p.phase));
+        if (da <= 0.02) continue;
+        var ds = p.r * 6.4;
+        ctx.globalAlpha = da;
+        ctx.drawImage(p.accent ? sprites.accent : sprites.main, p.sx - ds / 2, p.sy - ds / 2, ds, ds);
+      }
+
+      var dotBase = dark ? 0.84 : 0.58;
+      for (i = 0; i < dn; i++) {
+        p = dots[i];
+        var ta = dotBase * (0.62 + 0.38 * Math.sin(time * p.twinkle + p.phase));
+        var sz = p.r * 7.4;
+        ctx.globalAlpha = Math.max(0.12, ta);
+        ctx.drawImage(p.accent ? sprites.accent : sprites.main, p.sx - sz / 2, p.sy - sz / 2, sz, sz);
+      }
+
+      for (i = 0; i < sparks.length; i++) {
+        var sp = sparks[i];
+        if (sp.life <= 0) continue;
+        var ss = sp.r * 7;
+        ctx.globalAlpha = Math.min(1, sp.life * 1.2);
+        ctx.drawImage(sp.accent ? sprites.accent : sprites.main, sp.x - ss / 2, sp.y - ss / 2, ss, ss);
+      }
+
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
     }
 
-    function step() {
-      if (!running) return;
+    function updateParticles(list, dt) {
       var push2 = MOUSE_PUSH * MOUSE_PUSH;
-      for (var i = 0; i < dots.length; i++) {
-        var p = dots[i];
-        p.x += p.vx;
-        p.y += p.vy;
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
         if (pointer.active) {
           var dx = p.x - pointer.x;
           var dy = p.y - pointer.y;
           var d2 = dx * dx + dy * dy;
           if (d2 < push2 && d2 > 0.01) {
             var d = Math.sqrt(d2);
-            var f = ((MOUSE_PUSH - d) / MOUSE_PUSH) * 0.32;
+            var f = ((MOUSE_PUSH - d) / MOUSE_PUSH) * 0.4 * dt;
             p.x += (dx / d) * f;
             p.y += (dy / d) * f;
           }
         }
-        if (p.x < -12) p.x = W + 12; else if (p.x > W + 12) p.x = -12;
-        if (p.y < -12) p.y = H + 12; else if (p.y > H + 12) p.y = -12;
+        if (p.x < -14) p.x = W + 14; else if (p.x > W + 14) p.x = -14;
+        if (p.y < -14) p.y = H + 14; else if (p.y > H + 14) p.y = -14;
       }
+    }
+
+    function step(now) {
+      if (!running) return;
+      var dt = lastFrame ? Math.min(2.6, (now - lastFrame) / 16.667) : 1;
+      lastFrame = now;
+      time = now / 1000;
+      updateParticles(dots, dt);
+      updateParticles(dust, dt);
+
+      var tx = 0, ty = 0;
+      if (pointer.active) {
+        tx = clamp((pointer.x - W / 2) / (W / 2 || 1), -1, 1) * 13;
+        ty = clamp((pointer.y - H / 2) / (H / 2 || 1), -1, 1) * 9;
+      }
+      var ease = Math.min(1, 0.07 * dt);
+      par.x += (tx - par.x) * ease;
+      par.y += (ty - par.y) * ease;
+
+      for (var i = sparks.length - 1; i >= 0; i--) {
+        var sp = sparks[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vx *= Math.pow(0.955, dt);
+        sp.vy = sp.vy * Math.pow(0.955, dt) + 0.012 * dt;
+        sp.life -= sp.decay * dt;
+        if (sp.life <= 0) sparks.splice(i, 1);
+      }
+      for (i = rings.length - 1; i >= 0; i--) {
+        var rg = rings[i];
+        rg.r += (rg.max - rg.r) * 0.16 * dt;
+        rg.life -= 0.032 * dt;
+        if (rg.life <= 0) rings.splice(i, 1);
+      }
+
       draw();
       raf = window.requestAnimationFrame(step);
+    }
+
+    function burst(x, y) {
+      if (reduced() || root.dataset.particles === "off") return;
+      var n = 14 + Math.floor(Math.random() * 8);
+      if (sparks.length > 70) n = Math.min(n, 6);
+      for (var i = 0; i < n; i++) {
+        var ang = Math.random() * 6.2831853;
+        var spd = 0.45 + Math.random() * 2.5;
+        sparks.push({
+          x: x, y: y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 0.8 + Math.random() * 1.5,
+          life: 1,
+          decay: 0.018 + Math.random() * 0.022,
+          accent: Math.random() < 0.65
+        });
+      }
+      if (sparks.length > 140) sparks.splice(0, sparks.length - 140);
+      rings.push({ x: x, y: y, r: 5, max: 56 + Math.random() * 34, life: 1 });
+      if (rings.length > 5) rings.shift();
+      if (!running && !reduced()) start();
     }
 
     function stop() {
@@ -259,11 +459,13 @@
       stop();
       if (!canvas || root.dataset.particles === "off") return;
       if (!W || !H) resize();
+      time = window.performance && performance.now ? window.performance.now() / 1000 : 0;
       if (reduced()) {
         draw();
         return;
       }
       running = true;
+      lastFrame = 0;
       raf = window.requestAnimationFrame(step);
     }
 
@@ -307,6 +509,19 @@
       });
       window.addEventListener("blur", function () { pointer.active = false; });
 
+      doc.addEventListener("pointerdown", function (e) {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (e.pointerType === "touch") return;
+        var t = e.target;
+        if (t && t.closest && t.closest(
+          "a, button, input, textarea, select, summary, label, .book-lightbox, .md-nav, .md-search, .md-header"
+        )) return;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.active = true;
+        burst(e.clientX, e.clientY);
+      }, { passive: true });
+
       doc.addEventListener("visibilitychange", function () {
         if (doc.hidden) {
           stop();
@@ -315,7 +530,6 @@
         }
       });
 
-      /* 主题切换：读新配色并重绘 */
       if (window.MutationObserver) {
         new MutationObserver(function () {
           readColors();
