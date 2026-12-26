@@ -14,6 +14,7 @@
 | C++ 核心概念 | 专题笔记（不依附单本书）：标准条款 + cppreference + WG21 提案，g++ 13.3 实测 |
 | 流畅的 Python | Luciano Ramalho, *Fluent Python, 2nd Edition* |
 | 编程原本 | Stepanov & McJones, *Elements of Programming* |
+| 数学笔记 | 5 本教材：Axler, *Linear Algebra Done Right*, 4e（定义定理中英对照）；Miller《普林斯顿概率论读本》；Stewart, *Calculus*, 9e；Triola, *Elementary Statistics*, 14e；Carter《群论彩图版》 |
 | cppreference 速查 | cppreference.com，抓取后按标准条款重排 |
 | 大模型并行训练 | 术语梳理型专题笔记，不依附单本书 |
 | RDMA 杂谈 | 知乎专栏「RDMA 杂谈」（作者 Savir）全文整理，共 27 篇 |

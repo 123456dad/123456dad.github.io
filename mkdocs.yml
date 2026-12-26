@@ -248,6 +248,37 @@ nav:
           - 20 初始化: "cppreference/20. 初始化.md"
           - 21 函数: "cppreference/21. 函数.md"
           - 22 语句: "cppreference/22. 语句.md"
+  - 数学:
+      - 数学笔记:
+          - 总览: "math/index.md"
+          - 线性代数应该这样学:
+              - 总览: "math/linear-algebra/index.md"
+              - 01-03. 向量空间、有限维空间与线性映射: "math/linear-algebra/01-03. 向量空间、有限维空间与线性映射.md"
+              - 04-06. 多项式、特征值与内积空间: "math/linear-algebra/04-06. 多项式、特征值与内积空间.md"
+              - 07-09. 内积空间算子、复算子与行列式: "math/linear-algebra/07-09. 内积空间算子、复算子与行列式.md"
+          - 普林斯顿概率论读本:
+              - 总览: "math/probability/index.md"
+              - 01 一般性理论（第1-6章）: "math/probability/01. 一般性理论（第1-6章）.md"
+              - 02 随机变量与三大工具（第7-11章）: "math/probability/02. 随机变量与三大工具（第7-11章）.md"
+              - 03 特殊分布（第12-16章）: "math/probability/03. 特殊分布（第12-16章）.md"
+              - 04 极限定理（第17-21章）: "math/probability/04. 极限定理（第17-21章）.md"
+              - 05 其他主题与附录（第22-25章、附录A-D）: "math/probability/05. 其他主题与附录（第22-25章、附录A-D）.md"
+          - 斯图尔特微积分:
+              - 总览: "math/calculus/index.md"
+              - 01 第1-4章 函数与模型至导数的应用: "math/calculus/01. 第1-4章 函数与模型至导数的应用.md"
+              - 02 第5-8章 积分至积分的进一步应用: "math/calculus/02. 第5-8章 积分至积分的进一步应用.md"
+              - 03 第9-12章 微分方程至向量与空间几何: "math/calculus/03. 第9-12章 微分方程至向量与空间几何.md"
+              - 04 第13-16章 向量函数至向量微积分: "math/calculus/04. 第13-16章 向量函数至向量微积分.md"
+          - 基础统计学:
+              - 总览: "math/statistics/index.md"
+              - 01 第1-3章 统计学概述、图表与描述统计: "math/statistics/01. 第1-3章 统计学概述、图表与描述统计.md"
+              - 02 第4-6章 概率、离散分布与正态分布: "math/statistics/02. 第4-6章 概率、离散分布与正态分布.md"
+              - 03 第7-10章 估计、假设检验与相关回归: "math/statistics/03. 第7-10章 估计、假设检验与相关回归.md"
+              - 04 第11-15章 列联表、方差分析与非参数检验: "math/statistics/04. 第11-15章 列联表、方差分析与非参数检验.md"
+          - 群论彩图版:
+              - 总览: "math/group-theory/index.md"
+              - 01 第1-5章 从群的定义到五个群族: "math/group-theory/01. 第1-5章 从群的定义到五个群族.md"
+              - 02 第6-10章 子群、同态、西罗定理与伽罗瓦理论: "math/group-theory/02. 第6-10章 子群、同态、西罗定理与伽罗瓦理论.md"
   - AI 与大模型:
       - LLM 组件笔记:
           - 总览: "llm-components/index.md"

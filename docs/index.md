@@ -9,7 +9,7 @@ hide:
 # 书 · 读书笔记
 
 <p>把读过的东西拆开、跑一遍、再写下来。<br>
-18 套书／专栏，199 篇，约 350 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
+19 套书／专栏，223 篇，约 400 万字——正文里的地址、结构体尺寸、命令输出都是现场实测的，不是抄图。</p>
 
 </div>
 
@@ -111,6 +111,21 @@ hide:
     标识符与关键字，逐条对着标准核 · **23** 篇
 
     [:octicons-arrow-right-24: 阅读](cppreference/index.md)
+
+
+</div>
+
+### 数学
+
+<div class="grid cards" markdown>
+
+-   :material-math-compass:{ .lg .middle } __数学笔记__
+
+    ---
+
+    5 本教材 · 线性代数 / 概率论 / 微积分 / 统计学 / 群论 · 64 张原书插图 · **18** 篇
+
+    [:octicons-arrow-right-24: 阅读](math/index.md)
 
 
 </div>

@@ -63,6 +63,20 @@ SECTIONS = [
          title="编程原本", desc="Elements of Programming · 代数结构 → 算法", icon="math-integral"),
     dict(group="编程语言", slug="cppreference", src="cppreference",
          title="cppreference 速查", desc="标识符与关键字，逐条对着标准核", icon="book-open-page-variant"),
+    dict(group="数学", slug="math", src="数学笔记",
+         title="数学笔记", desc="5 本教材 · 线性代数 / 概率论 / 微积分 / 统计学 / 群论 · 64 张原书插图", icon="math-compass",
+         children=[
+             dict(src="线性代数应该这样学笔记", slug="linear-algebra", title="线性代数应该这样学",
+                  desc="Axler, *Linear Algebra Done Right* 4e · 定义定理中英对照"),
+             dict(src="普林斯顿概率论读本笔记", slug="probability", title="普林斯顿概率论读本",
+                  desc="Miller · 第 1–25 章 + 附录 A–D"),
+             dict(src="斯图尔特微积分笔记", slug="calculus", title="斯图尔特微积分",
+                  desc="Stewart 9e · 第 1–16 章"),
+             dict(src="基础统计学笔记", slug="statistics", title="基础统计学",
+                  desc="Triola 14e · 第 1–15 章 + 附录 A"),
+             dict(src="群论彩图版笔记", slug="group-theory", title="群论彩图版",
+                  desc="Carter, *Visual Group Theory* · 第 1–10 章"),
+         ]),
     dict(group="AI 与大模型", slug="llm-components", src="LLM组件笔记",
          title="LLM 组件笔记", desc="分词器 / 位置编码 / 注意力 / FFN / MoE / Norm / 残差的算法形式", icon="puzzle"),
     dict(group="AI 与大模型", slug="llm-parallel", src="大模型并行训练笔记",
@@ -110,18 +124,25 @@ def nav_label(p: Path) -> str:
 def rewrite_links(text: str) -> str:
     """修正被搬动/改名后的链接，保证站内跳转不断。
 
-    1. README.md -> index.md（本脚本会重命名它）
-    2. 跨目录链接里的源目录名换成 slug
+    1. README.md -> index.md（本脚本会重命名它；含 ../README.md 回上一层目录首页）
+    2. 跨目录链接里的源目录名换成 slug（含 children 子书的目录名 -> 子 slug）
     3. 指向目录的链接补成 index.md（MkDocs 只认具体文件）
     """
     text = re.sub(r"\]\((?:\./)?README\.md", "](index.md", text)
+    text = re.sub(r"\]\(\.\./README\.md", "](../index.md", text)
     for s in SECTIONS:
         src, slug = re.escape(s["src"]), s["slug"]
         text = re.sub(rf"\]\(\.\./{src}/", f"](../{slug}/", text)
         text = re.sub(rf"\]\({src}/", f"]({slug}/", text)
+        for c in s.get("children", []):
+            csrc, cslug = re.escape(c["src"]), c["slug"]
+            text = re.sub(rf"\]\(\.\./{csrc}/", f"](../{cslug}/", text)
+            text = re.sub(rf"\]\({csrc}/README\.md", f"]({cslug}/index.md", text)
+            text = re.sub(rf"\]\({csrc}/", f"]({cslug}/", text)
     for s in SECTIONS:
-        slug = s["slug"]
-        text = re.sub(rf"\]\((\.\./)?{re.escape(slug)}/\)", rf"](\g<1>{slug}/index.md)", text)
+        slugs = [s["slug"]] + [f'{s["slug"]}/{c["slug"]}' for c in s.get("children", [])]
+        for slug in slugs:
+            text = re.sub(rf"\]\((\.\./)?{re.escape(slug)}/\)", rf"](\g<1>{slug}/index.md)", text)
     return text
 
 
@@ -192,6 +213,27 @@ def build(check_only: bool = False) -> int:
     per_section: list[tuple[dict, int, list[Path]]] = []
     total_images = 0
 
+    def install_unit(unit_src: Path, unit_dst: Path, meta: dict) -> list[Path]:
+        """把一个平铺的笔记目录（*.md + images/ + code/）装进 docs。支持 children 递归为多个子目录。"""
+        nonlocal total_images
+        mds = sorted([p for p in unit_src.glob("*.md")], key=natural_key)
+        if not check_only:
+            unit_dst.mkdir(parents=True, exist_ok=True)
+            for f in mds:
+                copy_md(f, unit_dst)
+            if not any(p.name.lower() == "readme.md" for p in mds):
+                write_auto_index(meta, unit_dst, mds)
+            total_images += copy_images(unit_src, unit_dst)
+            src_code = unit_src / "code"
+            if src_code.is_dir():
+                for f in src_code.rglob("*"):
+                    if not f.is_file():
+                        continue
+                    out = unit_dst / "code" / f.relative_to(src_code)
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(f, out)
+        return mds
+
     for s in SECTIONS:
         src_dir = SRC / s["src"]
         if not src_dir.is_dir():
@@ -199,25 +241,17 @@ def build(check_only: bool = False) -> int:
             per_section.append((s, 0, []))
             continue
         dst_dir = DOCS / s["slug"]
-        md_files = sorted([p for p in src_dir.glob("*.md")], key=natural_key)
+        md_files: list[Path] = []
+        children = s.get("children") or []
+        # 有 children 的套书：源目录本身只放总目录 README，各子书在子目录里各成一组
+        md_files += install_unit(src_dir, dst_dir, s)
+        for c in children:
+            child_src = src_dir / c["src"]
+            if not child_src.is_dir():
+                print(f"! 跳过缺失子目录：{child_src}", file=sys.stderr)
+                continue
+            md_files += install_unit(child_src, dst_dir / c["slug"], c)
         chapter_count = sum(1 for p in md_files if p.name.lower() != "readme.md")
-
-        if not check_only:
-            dst_dir.mkdir(parents=True, exist_ok=True)
-            for f in md_files:
-                copy_md(f, dst_dir)
-            if not any(p.name.lower() == "readme.md" for p in md_files):
-                write_auto_index(s, dst_dir, md_files)
-            total_images += copy_images(src_dir, dst_dir)
-            src_code = src_dir / "code"
-            if src_code.is_dir():
-                for f in src_code.rglob("*"):
-                    if not f.is_file():
-                        continue
-                    out = dst_dir / "code" / f.relative_to(src_code)
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(f, out)
-
         per_section.append((s, chapter_count, md_files))
 
     # 实验脚本
@@ -284,7 +318,18 @@ def build(check_only: bool = False) -> int:
                 continue
             lines.append(f"      - {s['title']}:")
             lines.append(f'          - 总览: "{s["slug"]}/index.md"')
-            for p in sorted([p for p in (SRC / s["src"]).glob("*.md")], key=natural_key):
+            children = s.get("children") or []
+            if children:
+                for c in children:
+                    csrc = SRC / s["src"] / c["src"]
+                    lines.append(f"          - {c['title']}:")
+                    lines.append(f'              - 总览: "{s["slug"]}/{c["slug"]}/index.md"')
+                    for p in sorted(csrc.glob("*.md"), key=natural_key):
+                        if p.name.lower() == "readme.md":
+                            continue
+                        lines.append(f'              - {nav_label(p)}: "{s["slug"]}/{c["slug"]}/{p.name}"')
+                continue
+            for p in sorted((SRC / s["src"]).glob("*.md"), key=natural_key):
                 if p.name.lower() == "readme.md":
                     continue
                 lines.append(f'          - {nav_label(p)}: "{s["slug"]}/{p.name}"')
