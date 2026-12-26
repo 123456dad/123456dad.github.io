@@ -7,10 +7,10 @@
 | 学科 | 原书 | 笔记目录 | 篇数 | 插图 | 行数 |
 |---|---|---|---:|---:|---:|
 | 线性代数 | Sheldon Axler, *Linear Algebra Done Right*, 4th ed. (2024) | [线性代数应该这样学笔记](linear-algebra/index.md) | 3 | 7 | 1631 |
-| 概率论 | Steven J. Miller, *The Probability Lifesaver*（《普林斯顿概率论读本》） | [普林斯顿概率论读本笔记](probability/index.md) | 5 | 13 | 3069 |
+| 概率论 | Steven J. Miller, *The Probability Lifesaver*（《普林斯顿概率论读本》） | [普林斯顿概率论读本笔记](probability/index.md) | 5 | 13 | 3070 |
 | 微积分 | James Stewart, *Calculus*, 9th ed.（《斯图尔特微积分》第9版，上下册合集） | [斯图尔特微积分笔记](calculus/index.md) | 4 | 16 | 2372 |
 | 统计学 | Mario F. Triola, *Elementary Statistics*, 14th ed.（《基础统计学》第14版） | [基础统计学笔记](statistics/index.md) | 4 | 16 | 1782 |
-| 群论 | Nathan Carter, *Visual Group Theory*（《群论彩图版》） | [群论彩图版笔记](group-theory/index.md) | 2 | 12 | 1093 |
+| 群论 | Nathan Carter, *Visual Group Theory*（《群论彩图版》） | [群论彩图版笔记](group-theory/index.md) | 2 | 12 | 1092 |
 
 合计 18 篇、约 9950 行、64 张原书插图。每册另有 `README.md` 作该册的目录与导读。
 
@@ -18,7 +18,7 @@
 
 - **想快速成体系**：先看每篇开头的 `## 0. 本篇速览`（5–8 条主线），再按需跳读小节，最后用文末 `## 小结与易错点` 自测。
 - **按学期课程走**：
-  - 微积分（上）：第 1–4 篇依次对应「一元微分 → 一元积分及应用 → 微分方程/级数/空间向量 → 多元与向量微积分」。
+  - 微积分：第 1–4 篇依次对应「一元微分 → 一元积分及应用 → 微分方程/级数/空间向量 → 多元与向量微积分」。
   - 概率统计：普林斯顿概率论（第 1–5 篇）打概率底子，配合基础统计学（第 1–4 篇）学推断统计。
   - 代数：线性代数（Axler，以线性映射为中心）与群论（Carter，视觉化群论）互为补充。
 - **查公式**：直接看各篇的定理/公式区；`> ⚠️` 是易错点，`> 📌` 是直觉或补充。
