@@ -1644,7 +1644,7 @@ rdma-core在github上维护，我们的用户态Verbs API实际上就是它实�
 
 指**开源的Linux内核中的RDMA子系统**，包含RDMA内核框架及各厂商的驱动。
 
-RDMA子系统跟随Linux维护，是内核的的一部分。一方面提供内核态的Verbs API，一方面负责对接用户态的接口。
+RDMA子系统跟随Linux维护，是内核的一部分。一方面提供内核态的Verbs API，一方面负责对接用户态的接口。
 
 ### OFED
 
@@ -3443,7 +3443,7 @@ FPDU是在ULPDU的基础上加上MPA头和CRC校验等控制信息得到的：
 
 **MULPDU**
 
-Maximum ULPDU，指的是DDP可以传给MPA层的最大ULPDU长度。为什么要有这个值呢，因为MPA的设计思想是尽量让一个TCP Segment可以容纳整数个FPDU，否则TCP分段可能导致一些DDP Segment被截断后放到两个TCP Segment中，这增加了iWARP接收端的处理难度，我们会在后文详细描述。MULPDU的值是从MPA传递给DDP层的的，DDP的Segment长度（传递给MPA层）不应该超过MULPDU。
+Maximum ULPDU，指的是DDP可以传给MPA层的最大ULPDU长度。为什么要有这个值呢，因为MPA的设计思想是尽量让一个TCP Segment可以容纳整数个FPDU，否则TCP分段可能导致一些DDP Segment被截断后放到两个TCP Segment中，这增加了iWARP接收端的处理难度，我们会在后文详细描述。MULPDU的值是从MPA传递给DDP层的，DDP的Segment长度（传递给MPA层）不应该超过MULPDU。
 
 **EMSS**
 
@@ -3517,7 +3517,7 @@ Marker用于让接收端的能够更高效的识别出FPDU的边界，它的结�
 
 **FPDU包含多个Marker**
 
-每个Marker必须都指向这个FPDU的的起始位置：
+每个Marker必须都指向这个FPDU的起始位置：
 
 ![图片](https://pic4.zhimg.com/v2-ef2a5730ba83ad26fb096124dc5e14a7_r.jpg)
 
@@ -3615,7 +3615,7 @@ MPA通过ULPDU_Length和CRC确认完整性之后，就可以剥离控制域段�
 
 ![图片](https://picx.zhimg.com/v2-fb21be964c6417035d0dc6fc310b07d1_r.jpg)
 
-收到TCP Segment 1后，因为第一个分段一定是FPDU对齐的，所以可以从中中取出一个FPDU，上送给MPA。紧接着处理下一个FPDU，通过校验ULPDU_Length发现其不完整，那么就根据TCP的Sequence Number（可以理解为每个字节按照顺序的编号）从缓冲区中找到这个FPDU的剩余部分，拼完整了之后再上送MPA。
+收到TCP Segment 1后，因为第一个分段一定是FPDU对齐的，所以可以从中取出一个FPDU，上送给MPA。紧接着处理下一个FPDU，通过校验ULPDU_Length发现其不完整，那么就根据TCP的Sequence Number（可以理解为每个字节按照顺序的编号）从缓冲区中找到这个FPDU的剩余部分，拼完整了之后再上送MPA。
 
 之后，再根据TCP的Sequence Number找到下一个FPDU，从缓冲区中将其取出做完整性校验后会上送给MPA。
 
@@ -3765,7 +3765,7 @@ MPA这一层存在的意义是识别和分隔DDP Segment，对于非DDP业务，
 
 ![图片](https://pica.zhimg.com/v2-c1201fd529840c1d1cbf79a5b74b4b2c_r.jpg)
 
-把FPDU Pointer域段倒过来，即0x01D8和0x03D8，他们的间隔正好是512Bytes。第一个Marker的起始位置为0x21A，减去0x1D8之后的结果为0x42，另一个Marker也是一样，0x41A - 0x3D8 = 0x42，这个值正好是FPDU的起始位置。。。
+把FPDU Pointer域段倒过来，即0x01D8和0x03D8，他们的间隔正好是512Bytes。第一个Marker的起始位置为0x21A，减去0x1D8之后的结果为0x42，另一个Marker也是一样，0x41A - 0x3D8 = 0x42，这个值正好是FPDU的起始位置。
 
 ![图片](https://pic3.zhimg.com/v2-5618a6b9cf7cef311581683d681ef6c0_r.jpg)
 
@@ -4207,7 +4207,7 @@ Cython语言编写的文件的后缀名是pyx和pxd，pyx类似于C语言的.c�
 
 ### 例子
 
-下面是我写的基于Pyverbs实现的双端通信的的示例程序的主体逻辑，大家可以参考它去编写自己的程序。
+下面是我写的基于Pyverbs实现的双端通信的示例程序的主体逻辑，大家可以参考它去编写自己的程序。
 
 开源地址：
 
@@ -5300,13 +5300,13 @@ MR Buffer和本专栏上一篇文章《[Queue Buffer](https://zhuanlan.zhihu.com
 
 **②下发WR**
 
-用户调用ibv_post_send()或者其他下发WR的Verbs API，来指示HCA发包。。我们来看下WR的数据结构（无关的域段已被省略）：
+用户调用ibv_post_send()或者其他下发WR的Verbs API，来指示HCA发包。我们来看下WR的数据结构（无关的域段已被省略）：
 
 对于Write操作来说，WR中关于MR的信息有两组：
 
 - 本端Buffer信息
   待发送的Payload是用散列表的形式描述的，sg_list是表头，num_sge是表中元素的个数。本专栏在《[Queue Buffer](https://zhuanlan.zhihu.com/p/565736840)》一文里介绍过散列表的概念，驱动在组织物理页面的DMA地址的时候其实就用到了散列表的结构，只不过那时指定的是物理页面；用户下发WR时指定的是虚拟地址访问的MR Buffer。
-  每个ibv_sge都指向了虚拟内存中的某一片Buffer，它的的数据结构如下所示：
+  每个ibv_sge都指向了虚拟内存中的某一片Buffer，它的数据结构如下所示：
 
 其中，addr就是用户申请内存时拿到的虚拟首地址，length是它的长度。而lkey是在注册MR的流程时拿到的L_Key，是给硬件用来寻找MRC、校验权限并且翻译va用的。既然每个ibv_sge中都有一个lkey，我们很容易想到，**一个WR可以指定不止一个MR存放Payload**。如下图就是1个WR的4个sge指向了4个Buffer，分属于3个不同的MR的情况：
 
